@@ -34,5 +34,6 @@ SETTINGS_PANELS.push(() => `<div class="panel"><h3>Backup</h3>
   <div class="row"><button class="btn soft" style="flex:1" data-a="exportprogress">⬇️ Export progress</button><button class="btn soft" style="flex:1" data-a="importprogress">⬆️ Import progress</button></div></div>`);
 /* First run: a fresh device offers to bring her progress over instead of starting from scratch. */
 HOME_NOTES.push(() => state.sessions.length || state.hero ? "" : `<div class="tonight" style="border:2px dashed var(--accent)"><span class="te">🧳</span><div style="flex:1;min-width:0">
-  <div class="tl" style="font-size:16px">Moving from the old app?</div><div class="muted" style="font-size:13px">Load her saved progress, or connect sync in Grown-ups.</div></div>
+  <div class="tl" style="font-size:16px">Moving from the old app?</div><div class="muted" style="font-size:13px">${syncCfg ? "Load her saved progress, or connect sync in Grown-ups." : "Connect with the family's connect link, or load a saved progress file."}</div></div>
+  ${syncCfg ? "" : `<button class="btn primary" style="min-height:44px;padding:8px 12px;font-size:15px" data-a="syncquick">Connect</button>`}
   <button class="btn soft" style="min-height:44px;padding:8px 12px;font-size:15px" data-a="importprogress">Import</button></div>`);

@@ -54,6 +54,7 @@ and design rules. Everything there still applies here.
 - **Sync:**
   - `supabase/setup.sql` creates a locked table and two security-definer functions, `rt_get` and `rt_put`, keyed by a long family code.
   - Rules: newer `updatedAt` wins, the server refuses older copies, a never-synced device defers to the server unless it got further, and there are no pulls mid-battle.
+  - Connect link: `#sync=<base64url {u,k,c}>` (made by `scripts/connect-link.mjs`, kept private). Opening it on a fresh device, or pasting it into the first-run card or Settings, connects. Nothing secret is in the public repo or build.
 
 ## Tests (`npm test`)
 
@@ -61,7 +62,7 @@ and design rules. Everything there still applies here.
 |---|---|
 | `playtest.mjs` | Full nights of every type plus the finale, from her real progress and from fresh, including the one-minute read. No page errors, no unlisted lines, no voice fallbacks. Pass `--webkit` for Safari's engine. |
 | `offline_test.mjs` | Chromium: precache, offline reload, clips and fonts. WebKit: worker in control and cache answers (Playwright's Windows WebKit can't navigate offline). |
-| `sync_test.mjs` | A stand-in Supabase server: upload, blank-device protection, B→A changes, older-copy refusal, no mid-battle pulls. |
+| `sync_test.mjs` | A stand-in Supabase server: upload, blank-device protection, B→A changes, older-copy refusal, no mid-battle pulls, connect link (opened and pasted), bad link refused. |
 | `backup_test.mjs` | First-run import of her file, reload, export. |
 | `resume_test.mjs` | Swipe/kill/reload/back/pause/instant-reload, in Chromium and WebKit. |
 | `android_test.mjs` | Chrome's installability check (the "Install app" criteria), plus back button, swipe-away resume, voice and layout on an emulated Pixel 7. The app must work on both iPhone and Android (requested Oct 17). |

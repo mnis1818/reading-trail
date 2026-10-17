@@ -35,7 +35,10 @@ The app has to be served over https from somewhere. It holds no personal data in
 2. Open **SQL Editor** → New query, paste `supabase/setup.sql`, and Run. This makes one locked table and two functions.
 3. Copy the **Project URL** and the **anon public** key from Project Settings → API.
 4. In the app on the first device, go to Grown-ups → Settings → **Sync between devices**. Paste the URL and key, tap **Make a new code**, then **Connect**. Her progress uploads.
-5. On every other device, enter the same URL, key and code, then tap Connect. It downloads her progress.
+5. Make a **connect link** with all three in it, and keep it in your private notes (not in this repo):
+   `node scripts/connect-link.mjs <project-url> <anon-key> <sync-code>`
+6. On every other device, install the app, open it, tap **Connect** on the "Moving from the old app?" card, and paste the link. You can also paste it in Grown-ups → Settings → Sync, or type the three things there. It downloads her progress.
+   On Android, tapping the link may open the installed app directly. On iPhone, a link always opens Safari, and Safari's storage is separate from the home-screen app, so paste the link inside the app.
    A blank device never overwrites real progress: the newer copy wins, and a device that has never synced defers to the server copy unless it got further.
 
 The anon key is safe to put in the app. The table is locked, and the two functions only work with the long sync code. Treat the code like a password.
