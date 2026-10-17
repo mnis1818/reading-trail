@@ -1,0 +1,19 @@
+{
+  "name": "reading-trail-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "audio": "node scripts/convert-audio.mjs",
+    "icons": "node scripts/icons.mjs",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "start": "node scripts/build.mjs && node scripts/serve.mjs",
+    "test": "node tests/playtest.mjs && node tests/offline_test.mjs && node tests/offline_test.mjs --webkit && node tests/sync_test.mjs && node tests/backup_test.mjs && node tests/resume_test.mjs && node tests/resume_test.mjs --webkit && node tests/android_test.mjs",
+    "phrases": "node audio-tools/extract_phrases.mjs",
+    "record": "node audio-tools/extract_phrases.mjs && ../reading-quest/.venv/Scripts/python audio-tools/gen_audio.py && node scripts/convert-audio.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0",
+    "workbox-build": "^7.1.0"
+  }
+}

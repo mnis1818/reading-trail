@@ -1,0 +1,12 @@
+node_modules/
+dist/
+public/audio/
+data/
+*.log
+audio-src/clip_cache.json
+audio-src/phrases.json
+audio-src/silly.json
+audio-src/asr_report.json
+art/openmoji.json
+tools/shots/
+~$*

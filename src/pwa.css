@@ -1,0 +1,6 @@
+/* Home-screen app additions: full-height layout that respects the iPhone notch and home bar, and no
+   pull-to-refresh or overscroll bounce pulling the page around mid-battle. */
+html,body{height:100%;margin:0;overscroll-behavior:none}
+#app{height:100dvh;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:calc(12px + env(safe-area-inset-bottom));
+  padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right))}
+.overlay{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom))}

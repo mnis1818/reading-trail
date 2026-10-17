@@ -1,0 +1,9 @@
+/* one-minute read */
+.pw.past{opacity:.35}
+.pw.lastw{background:var(--sun-soft);outline:2px solid var(--sun);border-radius:6px}
+#mtime{font-size:30px;min-width:70px}
+/* OpenMoji pictures sit where emoji were, at the same size */
+img.om{width:1em;height:1em;vertical-align:-0.15em;display:inline-block;object-fit:contain;-webkit-user-drag:none;user-select:none}
+.factemoji img.om,.enemybig img.om,.chapart img.om,.he img.om{vertical-align:middle}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) img.om{filter:drop-shadow(0 0 1px rgba(255,255,255,.35))} }
+:root[data-theme="dark"] img.om{filter:drop-shadow(0 0 1px rgba(255,255,255,.35))}

@@ -1,0 +1,22 @@
+// Backup: a fresh device shows "Moving from the old app?", imports her progress file, and Export writes it back out.
+import fs from 'node:fs';
+import { openApp, stopServer } from './_app.mjs';
+const her = JSON.parse(fs.readFileSync('data/progress-export.json', 'utf8'));
+const { browser, page, errors } = await openApp();
+const results = [], log = (ok, label, extra) => results.push(`${ok ? 'PASS' : 'FAIL'} ${label}${extra ? ': ' + extra : ''}`);
+log(!!(await page.$('.tonight [data-a=importprogress]')), 'fresh device offers to import');
+const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('.tonight [data-a=importprogress]')]);
+await chooser.setFiles('data/progress-export.json'); await page.waitForTimeout(300);
+const summary = await page.evaluate(() => document.querySelector('.dialog') && document.querySelector('.dialog').innerText);
+await page.click('.dialog button:has-text("Load it")'); await page.waitForTimeout(200);
+const s = await page.evaluate(() => ({ steps: state.steps, nights: state.sessions.length, hero: state.hero, stats: Object.keys(state.stats).length, v: state.v }));
+log(s.steps === her.steps && s.nights === her.sessions.length && s.stats === Object.keys(her.stats).length, 'import loads her progress', JSON.stringify(s) + ' | ' + (summary || '').split('\n')[1]);
+await page.reload(); await page.waitForTimeout(300);
+log(await page.evaluate(() => state.sessions.length) === her.sessions.length, 'imported progress survives a reload');
+await page.evaluate(() => { view = 'parent'; parentTab = 'settings'; render(); });
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-a=exportprogress]')]);
+const out = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+log(out.steps === her.steps && out.sessions.length === her.sessions.length && dl.suggestedFilename().startsWith('reading-trail-progress-'), 'export writes the same progress', dl.suggestedFilename());
+console.log(results.join('\n')); console.log(errors.length ? 'PAGE ERRORS: ' + errors.join(' | ') : 'no page errors');
+if (errors.length || results.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+await browser.close(); stopServer();

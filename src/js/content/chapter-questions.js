@@ -1,0 +1,35 @@
+/* ---------------- story questions after each chapter (listening comprehension) ----------------
+   One per chapter, mostly why/how/what-does-it-mean questions about what she just heard. o[0] is right. */
+const CHAPTER_Q = [
+  {q:"Why is the Potato of Doom so dangerous?", o:["it could make everyone grumpy forever","it is very heavy","it smells bad"]},
+  {q:"Why can't the birds see you?", o:["the elven cloak hides you","it is too dark","the birds are asleep"]},
+  {q:"What promise did Sir Prickles keep?", o:["to protect anyone who is kind","to eat all the berries","to find the map"]},
+  {q:"How do you think Sir Prickles felt after you said everyone is scared of something?", o:["better and less alone","angry","hungry"]},
+  {q:"Why might Bramblewick look sad when he reads the riddle?", o:["he knows something he isn't telling yet","his feet hurt","he lost his hat"]},
+  {q:"Why did Sir Prickles' nose turn purple?", o:["he ate so many blackberries","he was cold","he fell in paint"]},
+  {q:"What does the map piece show?", o:["a secret path up the volcano","a treasure chest","a castle"]},
+  {q:"Turnip trots on slowly. What does that tell you about Turnip?", o:["he takes his time","he is the fastest pony","he is grumpy"]},
+  {q:"Where do lucky acorns grow?", o:["where someone was brave","in the swamp","on the moon"]},
+  {q:"What clue did Snagtooth give about the Gloom King?", o:["he hates birthday songs","he loves cookies","he can fly"]},
+  {q:"Why did Turnip get an extra carrot?", o:["he found a map piece","he was hungry","he ran fast"]},
+  {q:"Why did Sir Prickles roll down the hill?", o:["he was laughing so hard","he was scared","he wanted to sleep"]},
+  {q:"Why must the heroes hurry?", o:["the gloom is spreading","it is getting dark","they are late for dinner"]},
+  {q:"What did the Gloom King make long ago?", o:["snowflakes for children","grumpy potatoes","castles"]},
+  {q:"Sir Prickles says he is a tiny bit afraid but brave anyway. What does that mean?", o:["being brave means trying even when you're scared","he is not scared at all","he wants to go home"]},
+  {q:"Who do you think the two boys in the picture are?", o:["Bramblewick and his brother","two goblins","Gimble and Turnip"]},
+  {q:"Why does Sir Prickles stand up a little taller?", o:["the echo made him feel brave","he grew","he stood on a rock"]},
+  {q:"Why will the guards never see the heroes coming?", o:["they are taking a secret back path","they are invisible","the guards are asleep"]},
+  {q:"Why did everyone laugh?", o:["the helmet was way too big for Sir Prickles","Gimble told a joke","Turnip sneezed"]},
+  {q:"Why was the boy in the heartstone sad?", o:["nobody came to his birthday party","he lost his toy","it was raining"]},
+  {q:"How many map pieces do the heroes have now?", o:["four","two","ten"]},
+  {q:"What does the new riddle line, under the frown, a brother, make Bramblewick think?", o:["the Gloom King might be his brother","the stone is broken","he needs new glasses"]},
+  {q:"Who do you think the moonflower is for?", o:["the Gloom King","Turnip","Sir Prickles"]},
+  {q:"How did Gimble help Sir Prickles?", o:["he stopped the itching","he gave him a hat","he carried him"]},
+  {q:"What secret did Grizelda tell?", o:["ask the wizard about his brother","the potato is fake","frogs can fly"]},
+  {q:"Why can nothing stop the heroes now?", o:["the map is complete","they have a dragon","the volcano is gone"]},
+  {q:"How is Sir Prickles getting ready for tomorrow?", o:["polishing his tiny sword","taking a bath","packing snacks"]},
+  {q:"Why does Sir Prickles giggle?", o:["Ember snuggling in his spikes tickles","he heard a joke","he is cold"]},
+  {q:"Why was the Gloom King so grumpy for so long?", o:["his brother forgot his birthday","he lost his crown","he was hungry"]},
+  {q:"How did the story end for Grumblewick?", o:["he got a birthday party at last","he went back to his tower","he became a frog"]}
+];
+

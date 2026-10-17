@@ -1,0 +1,48 @@
+/* ---------------- word wizardry (vocabulary) ----------------
+   k: shade (shades of meaning) | opp | syn | odd (which doesn't belong) | multi (multiple meanings) | ctx (context clues) | affix.
+   o[0] is right; an option can be "emoji text". */
+const WIZ = [
+  {k:"shade", q:"Which word means the MOST hot?", o:["scorching","warm","hot"]},
+  {k:"shade", q:"Which word means the very biggest?", o:["enormous","big","large"]},
+  {k:"shade", q:"Which word means the MOST tired?", o:["exhausted","sleepy","tired"]},
+  {k:"shade", q:"Which word means moving the fastest?", o:["dash","stroll","creep"]},
+  {k:"shade", q:"Which is the loudest way to talk?", o:["shout","speak","whisper"]},
+  {k:"shade", q:"Which word means the MOST happy?", o:["overjoyed","happy","okay"]},
+  {k:"shade", q:"Which word means the coldest?", o:["frozen","chilly","cool"]},
+  {k:"shade", q:"Which word means the most big?", o:["biggest","bigger","big"]},
+  {k:"opp", q:"What is the opposite of ancient?", o:["brand-new","very old","enormous"]},
+  {k:"opp", q:"What is the opposite of brave?", o:["scared","strong","kind"]},
+  {k:"opp", q:"What is the opposite of generous?", o:["selfish","kind","rich"]},
+  {k:"opp", q:"What is the opposite of timid?", o:["bold","shy","small"]},
+  {k:"opp", q:"What is the opposite of vanish?", o:["appear","disappear","hide"]},
+  {k:"opp", q:"What is the opposite of shallow?", o:["deep","wet","wide"]},
+  {k:"syn", q:"Which word means the same as glad?", o:["happy","sad","mad"]},
+  {k:"syn", q:"Which word means the same as tiny?", o:["little","huge","tall"]},
+  {k:"syn", q:"Which word means the same as shout?", o:["yell","whisper","sing"]},
+  {k:"syn", q:"Which word means the same as quick?", o:["fast","slow","quiet"]},
+  {k:"syn", q:"Which word means the same as begin?", o:["start","stop","finish"]},
+  {k:"odd", q:"Which one does NOT belong with the others?", o:["🥕 carrot","🍎 apple","🍌 banana"]},
+  {k:"odd", q:"Which one does NOT belong with the others?", o:["🌹 rose","🐶 dog","🐱 cat"]},
+  {k:"odd", q:"Which one does NOT belong with the others?", o:["🥄 spoon","🔨 hammer","🪚 saw"]},
+  {k:"odd", q:"Which one does NOT belong with the others?", o:["🏠 house","🚗 car","🚌 bus"]},
+  {k:"odd", q:"Which one does NOT belong with the others?", o:["🦇 bat","🐦 robin","🦅 eagle"]},
+  {k:"odd", q:"Which one does NOT belong with the others?", o:["March","Monday","Friday"]},
+  {k:"multi", q:"The bat flew out of the dark cave. What is a bat here?", o:["🦇 a flying animal","⚾ a stick for hitting balls","🐦 a bird"]},
+  {k:"multi", q:"Turnip drank cold water from the spring. What is a spring here?", o:["💧 a little stream of water","🌷 the season after winter","➰ a bouncy coil"]},
+  {k:"multi", q:"Ember sat on the bank of the river. What is a bank here?", o:["🏞️ the land next to a river","🏦 a place to keep money","🐷 a piggy bank"]},
+  {k:"multi", q:"In the fall, the leaves turn orange. What are leaves here?", o:["🍂 parts of a plant","🚶 goes away","📄 pages of a book"]},
+  {k:"multi", q:"Bramblewick wore a gold ring on his finger. What is a ring here?", o:["💍 a circle you wear","🔔 the sound a bell makes","🥊 a boxing ring"]},
+  {k:"ctx", q:"The soup was so scalding that Turnip had to wait for it to cool down. What does scalding mean?", o:["very hot","very cold","very yummy"]},
+  {k:"ctx", q:"Gimble was famished, so he ate three bowls of stew. What does famished mean?", o:["very hungry","very sleepy","very angry"]},
+  {k:"ctx", q:"The path was so narrow that only one pony could fit. What does narrow mean?", o:["not wide","very long","very wet"]},
+  {k:"ctx", q:"Sir Prickles was elated when he won the race, and he jumped for joy. What does elated mean?", o:["very happy","very tired","very mad"]},
+  {k:"ctx", q:"The cave was gloomy, with hardly any light. What does gloomy mean?", o:["dark","bright","noisy"]},
+  {k:"ctx", q:"Ember was drenched after she flew through the storm. What does drenched mean?", o:["soaking wet","very dry","very warm"]},
+  {k:"affix", q:"What does unhappy mean?", o:["not happy","very happy","happy again"]},
+  {k:"affix", q:"What does retell mean?", o:["tell again","not tell","tell quietly"]},
+  {k:"affix", q:"What does helpful mean?", o:["full of help","without help","help again"]},
+  {k:"affix", q:"What does fearless mean?", o:["without fear","full of fear","fear again"]},
+  {k:"affix", q:"Which word means not locked?", o:["unlocked","relocked","locks"]}
+];
+const WIZ_KIND = {shade:"shades of meaning", opp:"opposites", syn:"same meaning", odd:"categories", multi:"multiple meanings", ctx:"context clues", affix:"word parts"};
+

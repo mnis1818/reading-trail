@@ -1,0 +1,56 @@
+<title>Art Style Mock-up</title>
+<style>
+:root{--bg:#E6D9B8;--surface:#FBF5E4;--ink:#2C2116;--soft:#6A5841;--line:#D3C196;--accent:#2F5E46;--hp:#C2412B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#141A2C;--surface:#1F2740;--ink:#F2EAD6;--soft:#B4AA93;--line:#323C5C;--accent:#86C9A1;--hp:#FF6B52}}
+:root[data-theme="dark"]{--bg:#141A2C;--surface:#1F2740;--ink:#F2EAD6;--soft:#B4AA93;--line:#323C5C;--accent:#86C9A1;--hp:#FF6B52}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+h1{font-family:Georgia,serif;margin:0 0 4px} .lede{color:var(--soft);margin:0 0 18px;max-width:70ch}
+.styles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.col{background:var(--surface);border-radius:18px;padding:14px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.col h2{margin:0;font-size:19px} .col .src{color:var(--soft);font-size:13px;margin:2px 0 10px}
+.big{display:flex;gap:10px;align-items:flex-end;justify-content:space-between;min-height:120px}
+.big figure{margin:0;text-align:center;font-size:12px;color:var(--soft);flex:1}
+.big img,.big .emo{width:100%;max-width:110px;height:auto;display:block;margin:0 auto 4px}
+.big .emo{font-size:72px;line-height:1.2}
+.px{image-rendering:pixelated}
+.bar{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:12px;padding:6px 10px;margin:12px 0 8px}
+.bar img,.bar .e{width:30px;height:30px;object-fit:contain;font-size:26px;line-height:30px}
+.hp{flex:1;height:12px;border-radius:99px;background:var(--surface);border:2px solid var(--line);overflow:hidden}.hp i{display:block;height:100%;width:62%;background:var(--hp)}
+.loot{display:flex;gap:10px;align-items:center;font-size:14px}.loot img,.loot .e{width:40px;height:40px;object-fit:contain;font-size:34px}
+.gap{display:grid;place-items:center;border:2px dashed var(--line);border-radius:12px;width:100%;max-width:110px;aspect-ratio:1;margin:0 auto 4px;font-size:12px;color:var(--soft);padding:4px;box-sizing:border-box}
+.notes{margin-top:18px;background:var(--surface);border-radius:18px;padding:14px 16px}
+.notes li{margin:4px 0}
+@media (max-width:400px){.big .emo{font-size:48px}}
+</style>
+<main>
+<h1>Choose an art style</h1>
+<p class="lede">The same five characters (her wizard, the Grumble Gnats, the Bridge Troll, Glacira the Frost Dragon and the Gloom King) at the sizes the app uses: about 110&nbsp;px on the story and victory screens, 30&nbsp;px in the battle bar, 40&nbsp;px for loot.</p>
+<div class="styles">
+  <section class="col"><h2>Today: phone emoji</h2><div class="src">Looks different on every phone</div>
+    <div class="big"><figure><div class="emo">🧙‍♀️</div>Wizard</figure><figure><div class="emo">🦟</div>Gnats</figure><figure><div class="emo">🧌</div>Troll</figure></div>
+    <div class="big"><figure><div class="emo">🐉</div>Glacira</figure><figure><div class="emo">🦹‍♂️</div>Gloom King</figure><figure></figure></div>
+    <div class="bar"><span class="e">🧙‍♀️</span><div class="hp"><i></i></div><span class="e">🧌</span></div>
+    <div class="loot"><span class="e">🍯</span> Honey cake <span class="e">🥔</span> Potato of Doom</div></section>
+  <section class="col"><h2>A · Painted 3D</h2><div class="src">Microsoft Fluent Emoji · MIT license · 239 of 240 (no country flags)</div>
+    <div class="big"><figure><img src="fluent-wizard.png" alt="wizard">Wizard</figure><figure><img src="fluent-gnats.png" alt="gnats">Gnats</figure><figure><img src="fluent-troll.png" alt="troll">Troll</figure></div>
+    <div class="big"><figure><img src="fluent-dragon.png" alt="dragon">Glacira</figure><figure><img src="fluent-gloomking.png" alt="Gloom King">Gloom King</figure><figure></figure></div>
+    <div class="bar"><img src="fluent-wizard.png" alt=""><div class="hp"><i></i></div><img src="fluent-troll.png" alt=""></div>
+    <div class="loot"><img src="fluent-honey.png" alt=""> Honey cake <img src="fluent-potato.png" alt=""> Potato of Doom</div></section>
+  <section class="col"><h2>B · Flat, outlined</h2><div class="src">OpenMoji · CC BY-SA 4.0 · all 240 covered</div>
+    <div class="big"><figure><img src="openmoji-wizard.svg" alt="wizard">Wizard</figure><figure><img src="openmoji-gnats.svg" alt="gnats">Gnats</figure><figure><img src="openmoji-troll.svg" alt="troll">Troll</figure></div>
+    <div class="big"><figure><img src="openmoji-dragon.svg" alt="dragon">Glacira</figure><figure><img src="openmoji-gloomking.svg" alt="Gloom King">Gloom King</figure><figure></figure></div>
+    <div class="bar"><img src="openmoji-wizard.svg" alt=""><div class="hp"><i></i></div><img src="openmoji-troll.svg" alt=""></div>
+    <div class="loot"><img src="openmoji-honey.svg" alt=""> Honey cake <img src="openmoji-potato.svg" alt=""> Potato of Doom</div></section>
+  <section class="col"><h2>C · Pixel</h2><div class="src">Kenney Tiny Dungeon · CC0 · only a few creatures</div>
+    <div class="big"><figure><img class="px" src="px-84.png" alt="wizard">Wizard</figure><figure><img class="px" src="px-120.png" alt="bat">Gnats (a bat)</figure><figure><img class="px" src="px-109.png" alt="ogre">Troll (an ogre)</figure></div>
+    <div class="big"><figure><div class="gap">no dragon in the pack</div>Glacira</figure><figure><img class="px" src="px-97.png" alt="dark knight">Gloom King (a knight)</figure><figure></figure></div>
+    <div class="bar"><img class="px" src="px-84.png" alt=""><div class="hp"><i></i></div><img class="px" src="px-109.png" alt=""></div>
+    <div class="loot"><span class="e">—</span> no honey cake or potato tiles</div></section>
+</div>
+<div class="notes"><b>What each choice means</b><ul>
+<li><b>A · Painted 3D</b> covers 239 of the 240 characters, items and pictures in the app. The one gap is the US flag in a history question, which can stay as is. It's rich and friendly, and the closest match to what she sees now, only nicer. The files are bigger (about 4&nbsp;MB more to download once).</li>
+<li><b>B · Flat</b> covers all 240. It's a cleaner storybook look with bold outlines and tiny files. The license asks for a credit line, which goes on the Credits screen.</li>
+<li><b>C · Pixel</b> has a strong retro game feel, but free packs only cover a handful of creatures. Most of her 30 enemies, the loot and the Sound Detective pictures would need a mix of packs or paid art.</li>
+<li>Sir Prickles stays as his own drawing in any style, and the math pictures stay as they are.</li></ul></div>
+</main>
