@@ -5,6 +5,151 @@ https://claude.ai/artifact/Wgq2FTMC4cUPGqCmJc2yB4). The artifact keeps working a
 progress until the switch-over. Read `../reading-quest/HANDOVER.md` (local only, not in this repo) for the curriculum, audio pipeline, state schema
 and design rules. Everything there still applies here.
 
+## Nov 2026: Adventure 2, "The Deepfire Jewel" (branch `adventure-2-deepfire-jewel`)
+
+The parent's brief: she is nearly done with the Potato Quest, and she asked for a mine adventure: defeat the Monster of Death
+and win the magic jewel he wants to use to destroy the world. Keep it goofy, with a bit more excitement (she has read
+The Hobbit and is reading Redwall). Also: build new challenges from her data, cut down repetition, make Story Scroll
+text bigger (she loses her place), and improve rewards and levelling with gear, better visuals, a stronger
+Sir Prickles and new RPG elements.
+
+**Her data used:** `data/progress-export.json` (Oct 16, 15 nights, the newest copy on this PC; the live artifact DB
+holds the same). She's 95%+ almost everywhere. Misses: look-alikes with igh, ar and tr (light, shark, trip), long b/d
+words (hamburger, sidewalk), -es (boxes), number flips and within-20 sums. Her fall i-Ready and Acadience results were
+softer in comprehension, vocabulary, phonemic manipulation and the wider math strands. Her later nights are on her
+phone or in Supabase; the app adapts from them at runtime (spaced repetition, Grow with her, the quest board's weak-skill bounty).
+
+**Quests are data now** (`core/quests.js`). `QUESTS[k]` = {lands, stops, chapters, chq, again, relic, trophy, finale…}.
+`useQuest()` points the old globals (`STOPS`, `LANDS`, `CHAPTERS`, `CHAPTER_Q`, now `let`) at the current one.
+`render()` and `startSession()` call it. `questNum` 1 is the Potato Quest, 2 is the Deepfire Jewel, and 3+ replays the
+Jewel. `lastResult.q` keeps the quest on end screens, because a finale moves `questNum` on. Chapter-question stats
+keys are `l:<i>` (book 1) and `l:j<i>` (book 2). `joined()` checks every quest's companions.
+- Story: `content/quest2.js`. 30 stops in 6 lands going DOWN into Mount Hollowdeep (the map is drawn top to bottom
+  and gets darker, with the glowing jewel at the bottom). There are 30 chapters with listening questions, and enemy
+  `fact`s for the Monster Book. Threads:
+  - five rune keys spelling LIGHT;
+  - the Song of the Deep;
+  - the Hooded Stranger, revealed as Queen Garnet, Gimble's grandmother (stop 25);
+  - Sir Prickles finding (15) and freeing (23) the lost Hedgehog Knights;
+  - the finale: the Monster shrinks into a grumpy shadow the size of a sock, in a jar.
+- New companions: Wren the mouse (3), Captain Splash the otter (19), the Hedgehog Knights (23).
+- New voices: m Monster (am_onyx, pitched down), w Wren (af_sky, up), d Gimble (bm_lewis), q Queen Garnet (bf_emma),
+  o Splash (af_bella). See `VOICES` in `audio-tools/gen_audio.py`.
+
+**Learning content** (`content/deep-content.js`, `core/items-deep.js`). Everything is appended to the existing banks,
+so old stats keys keep working.
+- Phonics stretch groups after soft c/g: 3-letter blends, compound words, -le, -er/-est, un-/re-.
+- Listen & find: 15 look-alike sets aimed at her misses. b/d: 15 longer words.
+- Sound Detective: 47 items, adding new kinds `add1`, `swaplast`, `swapmid` and `rev` (phonemic manipulation).
+- Word Wizardry: 36 items, plus `idiom`.
+- Mine Lore: 40 Wizard's Lessons (rocks, fossils, erosion, light and shadow, mirrors, sound and echoes, simple
+  machines, maps, communities, goods and services, needs and wants, past and present, rules, leaders, resources),
+  plus 12 harder follow-ups.
+- 14 Story Scrolls set in the mine, levels 2–4. Level 4 is new; `scrollMax()` lets her climb to it. New question
+  kinds: `char`, `cause`, `pred`, `prob`.
+- Math kinds: `doubles`, `family`, `fewer` (oa); `between`, `expanded` (nbt); `tally`, `timeword` (md); `solid` (g).
+- More story-problem templates and rhymes, and 16 mine sentences.
+
+**Less repetition:**
+- `weightOf()`: never-seen items 2.4. Items answered right are rested ×0.12 for 20 h and ×0.45 for 3 days.
+  (Before, a week-old right answer, weighted 2.0, could beat an unseen item at 1.6.)
+- `pickWeighted()` never repeats an item within a night (`BUILD.used`).
+- Generated math goes through `freshItem()`. It re-rolls a question that matches a fingerprint from tonight or from
+  `state.recentQ` (the last 240).
+- Round intros rotate through 3 spoken variants (`ROUND_ALT`).
+
+**Story Scrolls reading:**
+- Type is 27–32px (was 19–24), one sentence per line.
+- A reading guide (`settings.guide`, on by default) lights the current line, fades the rest, and scrolls it to the
+  middle. ▲ / ▼ Next line move it. It turns off after Done, so every word can be checked.
+- Read-along highlights the line being spoken. The one-minute read is now 23–25px (no guide, to keep the Acadience format).
+
+**RPG layer** (`core/rpg.js`, `views/dolls.js`, `content/rewards.js`, `src/adventure2.css`):
+- **Hero rank and level.** `heroXp` = all-time stars, starting from her past sessions. A level every 60 XP; a new title
+  every 5 levels (Apprentice → Adept → Mage → Battlemage → Archmage → …).
+- **Hero doll** (`heroSVG`). It shows the worn hat, robe, cloak, boots, amulet and staff gem, with any other owned gems
+  as sockets down the staff. The aura colour follows her rank. It's on the home screen (tap it to open the forge), in
+  the battle bar, the satchel and the forge.
+- **Gimble's forge** (view `forge`). She picks what to forge with gems (common 3, rare 5, epic 7) and what each slot
+  wears. Every worn piece has one small perk (`PERKS`: combo every 4, more luck, +shield, +sniff, +rescue, comeback ×2,
+  perfect ×2, better chests, more Prickles XP, bonus gem every 3rd challenge, +3 honey cake cap). Gear is no longer
+  auto-forged. Her original 12 ids are kept and auto-equipped (`autoEquip`).
+- **Legendary gear** drops from Deepfire Jewel bosses (`BOSS_DROPS`: stops 5, 10, 15, 20, 25 and 30).
+- **Sir Prickles** to level 30 (every 80 XP past level 10), in 8 stages: High Knight (13), Radiant (17, gold quills
+  and glow), Legendary (22, crown), Magnificent (30, wings of light). There's a spoken line for every level. The
+  v5 migration starts him just past 450 XP, so each new level gets its own celebration.
+- **Boss phase.** Every 5th stop ends with a 3-card mixed review round (`bossItems`), with its own intro line,
+  red styling and a crystal chest.
+- **Chests have tiers:** wood, silver, gold, crystal.
+- **Party powers,** once a night each: Ember's happy fire (the next 3 right answers +1 star) and Gimble's dig (a gem
+  or a honey cake). The Hedgehog Knights add a passive +1 shield.
+- **Damage numbers and CRIT!** on combos and lucky stars.
+- **Quest board.** Three bounties at a time, worth gems. One always targets her weakest domain over the last 3 weeks
+  (`weakDomain()`, from per-night `dom` tallies).
+- **Monster Book** in the satchel: a tappable grid of every beaten enemy, with a fact to read.
+- **Story list** has a Book 1 / Book 2 section for each quest.
+
+**State v5** (`merge()`): `settings.guide`, `equip`, `heroXp`, `bounties`, `recentQ`, `bossWins`, `chTotal`,
+`scrollSlow`. Nothing is renamed or dropped. One-time v5 migrations, guarded by `o.v < 5`:
+- Prickles' XP rebase.
+- `heroXp` computed from her past sessions.
+- A v4 save replaying the Potato Quest (`questNum` ≥ 2) starts the Jewel at stop 1.
+
+Two flags are kept per device in localStorage and are **not** saved to the synced state:
+- "bounty seen" (`-bounties-seen`);
+- the what's-new card (`-v5note`).
+
+The reason: `save()` stamps `updatedAt`, and a device that only looked at the board could then win a sync.
+
+**Her data on Nov 4** (`data/progress-export.json`, which is git-ignored; the Oct 16 copy is kept next to it):
+- 29 nights, at the Potato Quest finale.
+- Weak spots:
+  - Sound Detective (4 of 9 on Nov 2);
+  - look-alikes (trip, shark, snake, light);
+  - build-a-word (nap, spin, sunset, crawl);
+  - clocks (her weakest recent domain).
+- Story Scrolls level 3: every word right, but cold first reads slowed to 25 and then 12 words a minute (rereads 52–61). So:
+  - moving up a level now needs a first read of 40+ words a minute (`SCROLL_UP_WCPM`);
+  - two first reads in a row under 20 (`SCROLL_SLOW_WCPM`) step her back down.
+
+**Review fixes, Nov 4.** A multi-agent review covered 7 of 11 areas before it was stopped to save usage. Fixed:
+- **Mine scrolls** unlock with the story (`SCROLL_GATE`), so none spoils a later chapter.
+- **Scroll levels:**
+  - when her level is used up, she gets an unread scroll from the level below before any reread;
+  - the one-minute read clamps to level 3, since there are no level-4 minute passages yet.
+- **Content:**
+  - replaced duplicated lessons, word puzzles and look-alike sets (unique stats keys);
+  - replaced a homophone set (cord/cored);
+  - fixed missing Sound Detective pictures and two vowel-cue problems in the un-/re- tiles;
+  - fixed glued -ong/-ing tiles;
+  - made the 3-D shape options spoken.
+- **Rewards:**
+  - perks stack (`perkN`), so every forged piece adds something;
+  - the gem perk counts challenges across nights (`chTotal`);
+  - a boss without a drop always pays +2 gems, shown on the chest;
+  - accurate chest lines.
+- **Smaller fixes:**
+  - the victory heading grammar;
+  - the "comes back at the end" hint in boss rounds;
+  - chapter questions count toward a "story questions" bounty.
+
+`tests/content_test.mjs` (first in `npm test`) renders about 7,400 generated cards and checks content-bank invariants:
+- one right option per question;
+- no "undefined" on any card;
+- unique ids and keys;
+- picture coverage;
+- testable b/d words;
+- scroll gating.
+
+**Not reviewed by agents:** session building, screens, story continuity and math generators. These were checked by hand and by the content test.
+
+**Not done / ideas:**
+- More consumables (potions).
+- Perks for Turnip, Skywing, Wren and Splash beyond their gear.
+- A Book 3.
+- Stepping difficulty back down.
+- A kid-chosen look for the hero doll (hair/skin are fixed cartoon colours).
+
 ## Status (Oct 16 2026)
 
 - **Phase 0 (swipe-back progress loss):** done in both apps. The battle is saved on every render, offered as "Keep going", flushed on pagehide, and back stays inside the app. The artifact got it as version 7.

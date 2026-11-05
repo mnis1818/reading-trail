@@ -97,7 +97,7 @@ function allPhrases(){
   BD_WORDS.forEach(w => add(w)); add(BD_SPOT); add(ROUNDS.bd.say);
   VOCAB.forEach(v => { add(v[0]); add(v[3]); add(`${v[0]}. ${v[1]} ${v[2]}`); add("Remember the word "+v[0]+"? "+v[3]); add(`Can you use the word ${v[0]} in your own sentence?`); v.slice(4,6).forEach(o => add(o)); });
   for(let n=0;n<=90;n++) add(starsPhrase(n));
-  STOPS.forEach(s => { add(s.intro, 3); add(s.win, 3); });
+  QUESTS[0].stops.forEach(s => { add(s.intro, 3); add(s.win, 3); });
   add(QUEST_AGAIN, 3); add(HERO_PROMPT); add("Ready to read!"); add("Let's read! The enormous frog sat on a log.");
   RHYME.forEach(r => { add("Which word rhymes with "+r[0]+"?", 2); r.slice(1).forEach(w => add(w, 2)); });
   SYLL.forEach(s => add(s[0], 2));
@@ -120,7 +120,7 @@ function allPhrases(){
   add(LINES.levelUp, 4); add(LINES.streak, 4); add(LINES.grow, 4, "b");
   Object.values(LINES.chest).forEach(t => add(t, 4));
   GEAR.forEach(g => HEROES.forEach(h => addV(g.say(h))));
-  CHAPTERS.forEach(c => c.lines.forEach(l => addV(l)));
+  QUESTS[0].chapters.forEach(c => c.lines.forEach(l => addV(l)));
   Object.values(CHAPTER_TAILS).forEach(v => v.forEach(l => addV(l)));
   // v4: math strands, sound detective, word wizardry, story scrolls, chapter questions, slow words
   MATH_PHRASES2.forEach(t => add(t, 2));
@@ -130,7 +130,7 @@ function allPhrases(){
   WIZ.forEach(z => { add(z.q, 7); z.o.forEach(o => add(wizSpoken(o), 7)); });
   PASSAGES.forEach(ps => { sentencesOf(ps).forEach(x => add(plainText(x), 5)); ps.q.forEach(x => { add(x.q, 5); x.o.forEach(o => add(o, 5)); }); });
   [LINES.readIt, LINES.readAgain, LINES.listen].forEach(t => add(t, 5));
-  CHAPTER_Q.forEach(x => { add(x.q, 4); x.o.forEach(o => add(o, 4)); }); add(LINES.chq, 4);
+  QUESTS[0].chq.forEach(x => { add(x.q, 4); x.o.forEach(o => add(o, 4)); }); add(LINES.chq, 4);
   slowWords().forEach(w => add(w, 6, "s"));
   EXTRA_PHRASES.forEach(([t, p, v]) => add(t, p, v));
   return [...out.values()];

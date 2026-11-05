@@ -1,6 +1,6 @@
 /* ---------------- story questions after each chapter (listening comprehension) ----------------
    One per chapter, mostly why/how/what-does-it-mean questions about what she just heard. o[0] is right. */
-const CHAPTER_Q = [
+let CHAPTER_Q = [
   {q:"Why is the Potato of Doom so dangerous?", o:["it could make everyone grumpy forever","it is very heavy","it smells bad"]},
   {q:"Why can't the birds see you?", o:["the elven cloak hides you","it is too dark","the birds are asleep"]},
   {q:"What promise did Sir Prickles keep?", o:["to protect anyone who is kind","to eat all the berries","to find the map"]},

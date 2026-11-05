@@ -4,22 +4,32 @@ const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Mat
 const pick = a => a[Math.floor(Math.random()*a.length)];
 const rint = (lo, hi) => lo + Math.floor(Math.random()*(hi-lo+1));
 function todayStr(d=new Date()){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+/* Spaced repetition with variety (v5, Nov 2026). Before, an item answered right a week ago (weight up to 2.0)
+   could beat one she had never seen (1.6), so the same questions kept coming back. Now:
+   - never seen: 2.4, so new things come first;
+   - missed: comes back soon (up to 3.5);
+   - right last time: rested hard for a day (×0.12) and lightly for 3 days (×0.45);
+   - mastered (3 right in a row): ×0.3, then slowly comes back as the days pass. */
 function weightOf(key){
   const s = state.stats[key];
-  if(!s) return 1.6;
+  if(!s) return 2.4;
   const acc = s.right/Math.max(1,s.seen);
   let w = 1 + 2.5*(1-acc);
   if(s.streak>=3) w *= 0.3;
-  const days = (Date.now()-(s.last||0))/864e5;
-  return w * (1 + Math.min(days,7)/7);
+  const hrs = (Date.now()-(s.last||0))/36e5;
+  if(s.streak>0){ if(hrs < 20) w *= 0.12; else if(hrs < 72) w *= 0.45; }
+  return w * (1 + Math.min(hrs/24, 7)/7);
 }
+/* Never picks the same item twice in one night (BUILD.used is cleared when a night is built), unless the pool runs out. */
 function pickWeighted(items, n, keyFn){
-  const pool = items.slice(), out = [];
+  let pool = items.slice(); const out = [];
+  const fresh = pool.filter(x => !BUILD.used.has(keyFn(x)));
+  if(fresh.length >= Math.min(n, pool.length)) pool = fresh;
   while(out.length<n && pool.length){
     const ws = pool.map(x => weightOf(keyFn(x)));
     let r = Math.random()*ws.reduce((a,b)=>a+b,0), i = 0;
     while(i<ws.length-1 && (r -= ws[i]) > 0) i++;
-    out.push(pool.splice(i,1)[0]);
+    const x = pool.splice(i,1)[0]; out.push(x); BUILD.used.add(keyFn(x));
   }
   return out;
 }
@@ -72,37 +82,49 @@ function nextType(){
   const plan = rotationPlan();
   return plan[state.rotation % plan.length];
 }
-function stopIntro(i){ return i===0 && state.questNum>1 ? QUEST_AGAIN : STOPS[i].intro; }
-/* Companions stay in the party once a quest is finished. */
-function joined(id){ return state.questNum>1 || STOPS.findIndex(s => s.loot[3]===id) < stopIdx(); }
-const prkLevel = (xp = state.prickles.xp) => Math.min(PRK_MAX, 1 + Math.floor(xp/PRK_XP));
+function stopIntro(i){ return i===0 && questDone(questIdx()) ? curQuest().again : STOPS[i].intro; }
+/* Companions stay in the party once the quest they joined in is finished. */
+function joined(id){
+  for(let k=0;k<QUESTS.length;k++){
+    const j = QUESTS[k].stops.findIndex(s => s.loot[3]===id); if(j<0) continue;
+    return questDone(k) || (questIdx()===k && j < stopIdx());
+  }
+  return false;
+}
+const COMPANIONS = () => QUESTS.flatMap(Q => Q.stops.map(s => s.loot).filter(l => l[2]));
+/* Levels 1–10 every 50 XP (unchanged), then every 80 XP up to 30. */
+const prkLevel = (xp = state.prickles.xp) => Math.min(PRK_MAX, xp < 9*PRK_XP ? 1 + Math.floor(xp/PRK_XP) : 10 + Math.floor((xp - 9*PRK_XP)/PRK_XP2));
+const prkXpFor = lvl => lvl <= 10 ? (lvl-1)*PRK_XP : 9*PRK_XP + (lvl-10)*PRK_XP2;
 const prkStage = (lvl = prkLevel()) => PRK_STAGES.filter(s => lvl >= s[0]).length - 1;
 const prkName = (lvl = prkLevel()) => PRK_STAGES[prkStage(lvl)][1];
-const prkPerks = (lvl = prkLevel()) => ({rescue: lvl>=9?3 : lvl>=5?2 : 1, sniff: lvl>=7?2 : lvl>=2?1 : 0, shield: lvl>=8?2 : lvl>=4?1 : 0});
+const prkPerks = (lvl = prkLevel()) => {
+  const p = {rescue: lvl>=21?5 : lvl>=14?4 : lvl>=9?3 : lvl>=5?2 : 1, sniff: lvl>=19?4 : lvl>=12?3 : lvl>=7?2 : lvl>=2?1 : 0, shield: lvl>=16?3 : lvl>=8?2 : lvl>=4?1 : 0};
+  p.rescue += perkN("rescue"); p.sniff += perkN("sniff"); p.shield += perkN("shield");
+  if(joined("knights")) p.shield++;   // the Hedgehog Knights' shield wall
+  return p;
+};
 const powersOn = () => state.settings.powerups && joined("prickles");
-function nextGear(){
-  for(let i=0;i<GEAR.length;i++){ const g = GEAR[i]; if(!state.gear.includes(g.id) && (g.who==="hero" || joined(g.who))) return {g, cost:gearCost(state.gear.length)}; }
-  return null;
-}
+/* Hero level and rank, from all-time stars (heroXp). */
+const heroLevel = (xp = state.heroXp) => 1 + Math.floor(xp/HERO_XP);
+const heroRank = (lvl = heroLevel()) => HERO_RANKS.filter(r => lvl >= r[0]).pop()[1];
+const heroRankIdx = (lvl = heroLevel()) => HERO_RANKS.filter(r => lvl >= r[0]).length - 1;
+/* Gear: owned pieces live in state.gear; worn pieces in state.equip {slot: id}. Companion pieces are always worn. */
+const gearById = id => GEAR.find(g => g.id===id);
+const slotKey = g => g.who==="hero" ? "h:"+g.slot : g.who==="prickles" ? "p:"+g.slot : "c:"+g.who;
+const worn = () => GEAR.filter(g => state.gear.includes(g.id) && (g.slot==="pet" ? joined(g.who) : state.equip[slotKey(g)]===g.id));
+const perkOn = k => worn().some(g => g.perk===k);
+/* Perks stack: two worn pieces with the same perk count twice (luck, shields, comebacks…), so every piece she
+   forges adds something. combo4, chest and gem are on/off. */
+const perkN = k => worn().filter(g => g.perk===k).length;
+const canOwn = g => g.who==="hero" || g.who==="prickles" || joined(g.who);
+/* The forge sells what she can wear now (not legendary). */
+const forgeStock = () => GEAR.filter(g => g.rar!=="legend" && !state.gear.includes(g.id) && canOwn(g));
+function nextGear(){ const s = forgeStock().sort((a, b) => gearCost(a) - gearCost(b))[0]; return s ? {g:s, cost:gearCost(s)} : null; }
+/* Put a new piece on if its slot is empty (or always, when asked). */
+function wear(g, force){ if(g.slot==="pet") return; const k = slotKey(g); if(force || !state.equip[k]) state.equip[k] = g.id; }
+/* Old saves: anything owned but not yet in a slot gets worn (her original ruby, armor, sword...). */
+function autoEquip(){ state.gear.forEach(id => { const g = gearById(id); if(g) wear(g); }); }
 const gearSay = g => g.say(hero());
-/* Sir Prickles as inline SVG: stage 0 plain, 1 knight helmet, 2 + red cape, 3 archmage hat and purple cape. Gear adds armor, sword, medal. */
-function prkSVG(lvl = prkLevel(), gear = state.gear){
-  const st = prkStage(lvl), has = id => gear.includes(id);
-  const cape = st>=2 ? `<path d="M34 52 Q18 78 30 94 L66 94 Q56 72 60 50 Z" fill="${st>=3?"#6B3FA0":"#B3262E"}"/>` : "";
-  const hat = st>=3 ? `<path d="M70 55 L90 6 L106 55 Z" fill="#5B3B9A"/><ellipse cx="88" cy="55" rx="21" ry="4.5" fill="#46297E"/><path d="M86 30 l2 4 4 .5 -3 3 1 4 -4-2 -4 2 1-4 -3-3 4-.5z" fill="#F0C24B"/><circle cx="96" cy="44" r="2" fill="#F0C24B"/>`
-    : st>=1 ? `<path d="M70 55 Q87 30 104 55 Z" fill="#AEB7C2" stroke="#6E7884" stroke-width="2"/><path d="M86 38 Q78 22 92 17 Q87 28 90 38Z" fill="#C0392B"/>` : "";
-  return `<svg viewBox="0 0 124 100" role="img" aria-label="${esc(prkName(lvl))}">${cape}
-    <path d="M18 76 L8 68 L19 63 L10 53 L23 50 L16 38 L30 39 L28 26 L41 31 L43 18 L53 28 L59 16 L64 29 L73 22 L74 35 L84 33 L80 46 L90 48 L82 57 Z" fill="#6B4423"/>
-    <ellipse cx="55" cy="68" rx="36" ry="22" fill="#8B5A2B"/>
-    <path d="M68 50 Q98 52 110 68 Q99 82 70 84 Q60 67 68 50Z" fill="#EBCB9B"/>
-    ${has("armor")?`<path d="M58 60 Q62 84 82 84 Q72 72 74 58 Z" fill="#C8CFD8" stroke="#7C8796" stroke-width="2"/>`:""}
-    ${has("medal")?`<path d="M74 66 l-4 8 h8z" fill="#2F5E46"/><circle cx="74" cy="77" r="5" fill="#F0C24B" stroke="#B8860B" stroke-width="1.5"/>`:""}
-    <circle cx="76" cy="52" r="5" fill="#C9A06A"/>
-    <circle cx="110" cy="68" r="4.5" fill="#2A1A0E"/><circle cx="90" cy="61" r="3.4" fill="#2A1A0E"/><circle cx="91.2" cy="59.8" r="1.1" fill="#fff"/>
-    <ellipse cx="84" cy="71" rx="4.5" ry="2.6" fill="#F2A0A0" opacity=".75"/>
-    <ellipse cx="44" cy="89" rx="7" ry="4" fill="#5A3A1E"/><ellipse cx="72" cy="89" rx="7" ry="4" fill="#5A3A1E"/>
-    ${has("sword")?`<path d="M100 84 L120 50" stroke="#DDE3EA" stroke-width="3.5" stroke-linecap="round"/><path d="M97 78 L106 83" stroke="#B8860B" stroke-width="3" stroke-linecap="round"/><circle cx="120" cy="48" r="2.5" fill="#F0C24B"/>`:""}
-    ${hat}</svg>`;
-}
-const prkBadge = (cls = "") => `<span class="prk ${cls}${prkStage()>=3?" glow":""}">${prkSVG()}</span>`;
+/* Sir Prickles' and the hero's pictures (prkSVG, heroSVG) live in views/dolls.js. */
+const prkBadge = (cls = "") => `<span class="prk ${cls}${prkStage()>=3?" glow":""}${prkStage()>=5?" radiant":""}">${prkSVG()}</span>`;
 

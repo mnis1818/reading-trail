@@ -6,9 +6,9 @@ const HEROES = [
   {id:"knight", e:"👸",   name:"Warrior Princess", zap:"Swish!", tool:"sword"},
   {id:"dragon", e:"🐉",   name:"Dragon Rider", zap:"Whoosh!", tool:"saddle"}
 ];
-const LANDS = ["Puddlebrook Hills","Whisperwood Forest","Frostfang Peaks","Deepdelve Mines","Murkmire Swamp","Mount Smolder"];
+let LANDS = ["Puddlebrook Hills","Whisperwood Forest","Frostfang Peaks","Deepdelve Mines","Murkmire Swamp","Mount Smolder"];
 /* e = enemy, loot = [emoji, name, isCompanion, companionId] */
-const STOPS = [
+let STOPS = [
   {e:"🦟", name:"Grumble Gnats", intro:"Old Wizard Bramblewick knocks on your door, holding a glowing purple potato. This is the Potato of Doom, he says. It makes everyone grumpy, and only the fire of Mount Smolder can destroy it. Will you carry it? But look out! A cloud of Grumble Gnats buzzes in!", win:"The gnats buzz away. Bramblewick gives you a honey cake for the road.", loot:["🍯","Honey cake"]},
   {e:"👺", name:"Sneaky Goblin", intro:"On the hill path, a Sneaky Goblin jumps out and tries to snatch the potato!", win:"The goblin runs off and drops an elven cloak. It makes you very hard to see!", loot:["🧥","Elven cloak"]},
   {e:"🐗", name:"Wild Boar", intro:"A wild boar snorts and charges out of the bushes!", win:"The boar trots away. A little hedgehog peeks out. I am Sir Prickles, he squeaks. I will join your quest!", loot:["🦔","Sir Prickles the hedgehog",true,"prickles"]},

@@ -34,6 +34,12 @@ VOICES = {  # app voice id: (kokoro voice, speed, pitch factor; >1 = higher)
     'p': ('am_puck', 0.8, 1.28),
     'g': ('am_fenrir', 0.85, 0.86),
     's': ('af_heart', 0.62, 1.0),   # slow narrator for the "say it slowly" button
+    # Adventure 2 (Nov 2026)
+    'm': ('am_onyx', 0.8, 0.8),     # the Monster of Death: deep and slow
+    'w': ('af_sky', 0.92, 1.22),    # Wren the mouse: small and quick
+    'd': ('bm_lewis', 0.86, 0.92),  # Gimble the dwarf: gruff
+    'q': ('bf_emma', 0.84, 1.0),    # Queen Garnet
+    'o': ('af_bella', 0.92, 1.06),  # Captain Splash the otter
 }
 BITRATE = '48k'
 SHORT = lambda t: len(t.split()) <= 3 and len(t) <= 24

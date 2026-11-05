@@ -2,7 +2,7 @@
 function storyScrollPanel(){
   const reads = state.sessions.filter(s => s.scroll).slice(-6).reverse();
   return `<div class="panel"><h3>Story Scrolls</h3>
-    <div class="muted" style="font-size:13px">Level ${state.scrollLevel} of 3. It moves up after two nights at 97%+ accuracy with most questions right, and back down if accuracy drops below 90%. First reads are “cold reads”, the same as Acadience Oral Reading Fluency.</div>
+    <div class="muted" style="font-size:13px">Level ${state.scrollLevel} of ${scrollMax()}. It moves up after two nights in a row at 97%+ accuracy with a first read of ${SCROLL_UP_WCPM}+ words a minute and most questions right. It moves back down if accuracy drops below 90%, or after two first reads in a row under ${SCROLL_SLOW_WCPM} words a minute. First reads are “cold reads”, the same as Acadience Oral Reading Fluency.</div>
     ${reads.length ? `<div class="list">${reads.map(s => { const ps = PASSAGES.find(x => x.id===s.scroll); return `<div class="li"><span>${ps ? ps.e+" "+esc(ps.title) : "Story"} <span class="muted" style="font-size:13px">${new Date(s.d+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span></span><span>${s.wcpm ? `${s.wcpm} wpm${s.wcpm2?` → ${s.wcpm2}`:""} · ` : ""}${Math.round(100*(s.acc||0))}%</span></div>`; }).join("")}</div>` : `<div class="muted">Her words-per-minute and accuracy show up here after her first Story Scrolls night.</div>`}</div>`;
 }
 const SKILL_NAMES = {add:"Adding", sub:"Taking away", make10:"Making 10", compare:"Bigger number", tens:"Tens and ones", next:"Number patterns", shape:"Shapes", flip:"Number flips", story:"Story problems",
@@ -56,7 +56,7 @@ function renderParent(){
         <div class="muted" style="font-size:13px">${state.settings.adapt ? "Checked after every night. It only steps up; switch anything back in Settings." : "Off. Turn on “Grow with her” in Settings to let these switch on automatically."}</div>
       </div>
       <div class="panel"><h3>Rewards</h3>
-        <div class="row" style="align-items:center;gap:12px">${prkBadge("mid")}<div><b>${esc(prkName())}</b> · level ${prkLevel()}<br><span class="muted" style="font-size:13px">${state.prickles.xp} XP${prkLevel()<PRK_MAX?`, next level at ${prkLevel()*PRK_XP}`:""}. ${(() => { const p = prkPerks(); return `Each night: ${p.rescue} rescue${p.rescue>1?"s":""}${p.sniff?`, ${p.sniff} sniff${p.sniff>1?"s":""}`:""}${p.shield?`, ${p.shield} shield${p.shield>1?"s":""}`:""}.`; })()}</span></div></div>
+        <div class="row" style="align-items:center;gap:12px">${prkBadge("mid")}<div><b>${esc(prkName())}</b> · level ${prkLevel()}<br><span class="muted" style="font-size:13px">${state.prickles.xp} XP${prkLevel()<PRK_MAX?`, next level at ${prkXpFor(prkLevel()+1)}`:""}. ${(() => { const p = prkPerks(); return `Each night: ${p.rescue} rescue${p.rescue>1?"s":""}${p.sniff?`, ${p.sniff} sniff${p.sniff>1?"s":""}`:""}${p.shield?`, ${p.shield} shield${p.shield>1?"s":""}`:""}.`; })()}</span></div></div>
         <div class="kpis">
           <div class="kpi"><div class="n">${state.gems}</div><div class="l">gems saved${nextGear()?` (next gear at ${nextGear().cost})`:""}</div></div>
           <div class="kpi"><div class="n">${state.gear.length}<span class="muted" style="font-size:16px"> / ${GEAR.length}</span></div><div class="l">gear forged</div></div>

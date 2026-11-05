@@ -3,7 +3,7 @@
    is Bramblewick, Sir Prickles or the Gloom King. clue = [emoji, text] is kept in the satchel's Mysteries.
    Threads: where the Potato of Doom came from; Sir Prickles' story; map pieces, the riddle stone and
    the Gloom King's secret (he is Bramblewick's little brother Grumblewick, revealed at stops 29–30). */
-const CHAPTERS = [
+let CHAPTERS = [
   {t:"The Potato of Doom", lines:["That night, by the fire, Bramblewick tells you the story of the Potato of Doom.",
     V("b","Long ago, the Gloom King planted one sulky seed in his Gloomgarden. He watered it with grumpy tears, and it grew into this potato."),
     V("b","If he gets it back, everyone will be grumpy forever. Every dessert will turn into soggy broccoli, and winter will never end."),

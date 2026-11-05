@@ -45,6 +45,7 @@ window.addEventListener("popstate", () => {
     askLeave(); return;
   }
   if(view==="end"){ try{ history.pushState({rt:view}, ""); }catch(e){} endNext(); return; }
+  if(view==="forge"){ ACTIONS.forgeback(); return; }   // back from the forge returns to the chest if she came from there
   if(view!=="home"){ stopAudio(); histView = "home"; view = "home"; render(); }
 });
 function askLeave(){
@@ -53,14 +54,19 @@ function askLeave(){
      {label:"End it", cls:"oops", fn:()=>{ stopAudio(); session = null; clearBattle(); view = "home"; render(); }}]);
 }
 function render(){
-  ({home:renderHome, hero:renderHero, story:renderStory, intro:renderIntro, card:renderCard, end:renderEnd, parent:renderParent, chapter:() => renderChapter(chapterView, null)})[view]();
+  useQuest(); autoEquip();
+  ({home:renderHome, hero:renderHero, story:renderStory, intro:renderIntro, card:renderCard, end:renderEnd, parent:renderParent, forge:renderForge, chapter:() => renderChapter(chapterView, null, chapterBook)})[view]();
   artify(app); persistSession(); trackHistory();
+  if(view==="card") guideScroll();
 }
 
+/* The quest map. Quest 1 climbs up to the volcano; the Deepfire Jewel quest goes DOWN into the mountain, getting
+   darker with every land, with the glowing jewel at the very bottom. */
 function mapSVG(){
-  const N = STOPS.length, gap = 82, top = 110, H = N*gap + top, W = 320, cur = stopIdx();
+  const Q = curQuest(), N = STOPS.length, gap = 82, top = 110, H = N*gap + top, W = 320, cur = stopIdx();
+  const fy = y => Q.down ? H - y : y;
   const pts = [];
-  for(let i=0;i<N;i++) pts.push([160 + 92*Math.sin(i*0.9), H - 46 - i*gap]);
+  for(let i=0;i<N;i++) pts.push([160 + 92*Math.sin(i*0.9), fy(H - 46 - i*gap)]);
   let d = `M${pts[0][0]},${pts[0][1]}`;
   for(let i=0;i<N-1;i++){
     const p0 = pts[i-1]||pts[i], p1 = pts[i], p2 = pts[i+1], p3 = pts[i+2]||p2;
@@ -68,12 +74,18 @@ function mapSVG(){
   }
   let g = "";
   for(let z=0;z<6;z++){
-    const yBot = z===0 ? H : H - 46 - z*5*gap + gap/2, yTop = z===5 ? 0 : H - 46 - (z*5+4)*gap - gap/2;
-    g += `<rect x="0" y="${yTop}" width="${W}" height="${yBot-yTop}" fill="var(--z${z+1})"/>`;
-    g += `<text class="land-label" x="12" y="${yTop + (z===5?96:24)}">${LANDS[z]}</text>`;
-    LAND_SCENERY[z].forEach((e, k) => { const y = yTop + (z===5 ? 150 : 70) + k*(yBot - yTop - (z===5 ? 170 : 100))/3, x = k%2 ? 296 : 24; g += svgArt(e, x, y, 24, 'opacity=".45"'); });
+    const yBot0 = z===0 ? H : H - 46 - z*5*gap + gap/2, yTop0 = z===5 ? 0 : H - 46 - (z*5+4)*gap - gap/2;
+    const yTop = Q.down ? H - yBot0 : yTop0, yBot = Q.down ? H - yTop0 : yBot0, endZone = z===5;
+    g += `<rect x="0" y="${yTop}" width="${W}" height="${yBot-yTop}" fill="var(--${Q.zone}${z+1})"/>`;
+    g += `<text class="land-label${Q.down && z>=3 ? " lit" : ""}" x="12" y="${yTop + (endZone && !Q.down ? 96 : 24)}">${LANDS[z]}</text>`;
+    const off = endZone && !Q.down ? 150 : 70, span = yBot - yTop - (endZone ? 170 : 100);
+    Q.scenery[z].forEach((e, k) => { const y = yTop + off + k*span/3, x = k%2 ? 296 : 24; g += svgArt(e, x, y, 24, 'opacity=".45"'); });
   }
-  g += svgArt("🌋", W/2, 50, 72);
+  if(Q.down){
+    g += `<defs><radialGradient id="jwGlow"><stop offset="0" stop-color="#FFB347" stop-opacity=".9"/><stop offset="1" stop-color="#FFB347" stop-opacity="0"/></radialGradient></defs>`;
+    g += `<circle cx="${W/2}" cy="${H-56}" r="70" fill="url(#jwGlow)" class="jewelglow"/>` + svgArt("💎", W/2, H - 56, 64);
+    g += svgArt("🏔️", W - 40, 34, 44, 'opacity=".7"');
+  } else g += svgArt(Q.end, W/2, 50, 72);
   g += `<path d="${d}" fill="none" stroke="var(--trail)" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>`;
   pts.forEach((p,i) => {
     const s = STOPS[i], boss = i%5===4;
@@ -92,15 +104,16 @@ function mapSVG(){
 }
 
 function renderHome(){
-  const m = mapSVG(), cur = stopIdx(), s = STOPS[cur], name = state.settings.name.trim(), t = TYPES[nextType()];
-  const title = state.hero ? `${esc(name || "Hero")} the ${hero().name}` : (name ? `${esc(name)}'s Quest` : "The Potato Quest");
-  const nights = streakNights();
+  const m = mapSVG(), cur = stopIdx(), s = STOPS[cur], name = state.settings.name.trim(), t = TYPES[nextType()], Q = curQuest();
+  const title = state.hero ? `${esc(name || "Hero")} the ${esc(heroRank())}` : (name ? `${esc(name)}'s Quest` : Q.title);
+  const nights = streakNights(), lvl = heroLevel(), into = state.heroXp - (lvl-1)*HERO_XP;
   app.innerHTML = `
-    <div class="hello"><div style="flex:1;min-width:0"><h1>${title}</h1>
-      <div class="muted">Quest ${state.questNum} · Stop ${cur+1} of ${STOPS.length} · ${LANDS[Math.floor(cur/5)]}</div></div>
-      <span class="potato" title="The Potato of Doom">🥔</span></div>
-    <div class="map-wrap" id="map">${m.svg}</div>
-    <div class="tonight"><span class="te">${t.e}</span><div style="flex:1;min-width:0"><div class="tl">Tonight: ${t.name}</div><div class="muted" style="font-size:13px">vs ${s.e} ${esc(s.name)}</div></div></div>
+    <div class="hello">${state.hero ? `<button class="herochip" data-a="forge" aria-label="Your hero and gear">${heroBadge()}</button>` : ""}<div style="flex:1;min-width:0"><h1>${title}</h1>
+      <div class="muted" style="font-size:14px">${esc(Q.title)} · Stop ${cur+1} of ${STOPS.length} · ${LANDS[Math.floor(cur/5)]}</div>
+      ${state.hero ? `<div class="xpbar" title="Level ${lvl}: ${into} of ${HERO_XP} XP"><i style="width:${Math.round(100*into/HERO_XP)}%"></i><span>Lv ${lvl}</span></div>` : ""}</div>
+      <span class="relic ${Q.id}" title="The ${esc(Q.relicName)}">${Q.relic}</span></div>
+    <div class="map-wrap${Q.down?" deep":""}" id="map">${m.svg}</div>
+    <div class="tonight${isBossStop(cur)?" bossnight":""}"><span class="te">${t.e}</span><div style="flex:1;min-width:0"><div class="tl">Tonight: ${t.name}</div><div class="muted" style="font-size:13px">vs ${s.e} ${esc(s.name)}${isBossStop(cur)?" · ⚔️ BOSS":""}</div></div></div>
     ${savedBattle() ? `<div class="tonight" style="border:2px solid var(--sun)"><span class="te">⚔️</span><div style="flex:1;min-width:0"><div class="tl">Tonight's battle is waiting!</div><div class="muted" style="font-size:13px">★ ${(() => { const b = savedBattle().session; return b.stars + (b.bonus||0); })()} stars so far</div></div></div>
     <div class="row"><button class="btn soft" style="flex:1" data-a="discardbattle">Start over</button><button class="btn primary big" style="flex:2" data-a="resume">Keep going</button></div>`
     : `<button class="btn primary big block" data-a="start">Begin the battle</button>`}
@@ -108,6 +121,8 @@ function renderHome(){
       <span class="chip"><span class="star">★</span> Best: ${state.best}</span>
       <span class="chip">${nights} night${nights===1?"":"s"} in a row</span>
       <button class="chip" data-a="satchel">🎒 Satchel</button>
+      ${state.settings.powerups && state.hero ? `<button class="chip${nextGear() && state.gems >= nextGear().cost ? " ready" : ""}" data-a="forge">⚒️ Forge <span class="gemc">✦</span>${state.gems}</button>` : ""}
+      ${state.settings.powerups && state.hero ? `<button class="chip${state.bounties.active.some(bountyNew) ? " ready" : ""}" data-a="board">📋 Quests</button>` : ""}
       ${state.settings.chapters && storyUnlocked() ? `<button class="chip" data-a="story">📖 Story</button>` : ""}
     </div>
     ${HOME_NOTES.map(f => f()).join("")}
@@ -128,7 +143,7 @@ function wireHold(el, fn){
 }
 
 function renderHero(){
-  app.innerHTML = `<div class="intro"><h2>Choose your hero!</h2><div class="kid">Who will carry the Potato of Doom?</div>
+  app.innerHTML = `<div class="intro"><h2>Choose your hero!</h2><div class="kid">${esc(curQuest().heroAsk)}</div>
     <div class="heroes">${HEROES.map(h => `<button class="herobtn${state.hero===h.id?" on":""}" data-a="pickhero" data-v="${h.id}"><span class="he">${h.e}</span><span>${h.name}</span></button>`).join("")}</div></div>`;
 }
 
@@ -147,11 +162,14 @@ function renderStory(){
 function curRound(){ return session.rounds[session.ri]; }
 function curItem(){ return curRound().items[session.ii]; }
 function battleBar(){
-  const s = STOPS[session.stop], pct = session.maxHp ? 100*session.hp/session.maxHp : 0, hit = session.hit, fl = session.flash; session.hit = false; session.flash = null;
+  const s = STOPS[session.stop], pct = session.maxHp ? 100*session.hp/session.maxHp : 0, hit = session.hit, fl = session.flash, crit = session.crit;
+  session.hit = false; session.flash = null; session.crit = false;
   const zap = fl ? `<span class="zap bonus">${esc(fl)}</span>` : hit ? `<span class="zap">${hero().zap}</span>` : "";
-  return `<div class="battle"><span class="party"><span class="be">${hero().e}</span>${joined("prickles")?prkBadge():""}</span>
-    <div class="hpwrap" aria-label="${esc(s.name)} health"><div class="hp" style="width:${pct}%"></div></div>
-    <span class="be enemy${hit?" hit":""}">${s.e}${zap}</span></div>`;
+  const dmg = hit ? `<span class="dmg${crit?" crit":""}">${crit?"CRIT!":"−1"}</span>` : "";
+  const bossR = session.boss && curRound() && curRound().id==="boss";
+  return `<div class="battle${bossR?" bossphase":""}"><span class="party">${heroBadge("mini")}${joined("prickles")?prkBadge():""}</span>
+    <div class="hpwrap" aria-label="${esc(s.name)} health"><div class="hp" style="width:${pct}%"></div>${session.fire>0?`<span class="firebadge">🐲×${session.fire}</span>`:""}</div>
+    <span class="be enemy${hit?" hit":""}${session.boss?" boss":""}">${s.e}${zap}${dmg}</span></div>`;
 }
 function topbar(){
   const r = curRound(), meta = ROUNDS[r.id];
@@ -164,8 +182,9 @@ function topbar(){
 function renderIntro(){
   const r = curRound(), meta = ROUNDS[r.id];
   app.innerHTML = `${topbar()}
-    <div class="intro">
-      ${session.perfectNow?`<div class="banner pop">Perfect round! +1 <span style="color:var(--sun)">★</span></div>`:""}
+    <div class="intro${r.id==="boss"?" bossintro":""}">
+      ${session.perfectNow?`<div class="banner pop">Perfect round! +${1 + perkN("perfect")} <span style="color:var(--sun)">★</span></div>`:""}
+      ${r.id==="boss"?`<div class="bossart" aria-hidden="true">${STOPS[session.stop].e}</div>`:""}
       <div class="muted">Part ${session.ri+1} of ${session.rounds.length}</div>
       <span class="mode ${meta.mode}" style="align-self:center">${MODE_LABEL[meta.mode]}</span>
       <h2>${meta.title}</h2>
@@ -187,7 +206,7 @@ function renderCard(){
     } else word = `<div class="bigword" style="font-size:${Math.min(120, Math.floor(560/Math.max(2,it.text.length)))}px">${esc(it.text)}</div>`;
     body = tag + word;
     if(it.phase==="helped"){
-      body += `<div class="hint pop">Say it together: <b>${esc(it.text)}</b>${it.retry||it.challenge||r.id==="warm"?"":". It comes back at the end."}</div><button class="btn soft" data-a="sayword">${SMALL_SPK} Hear it again</button>`;
+      body += `<div class="hint pop">Say it together: <b>${esc(it.text)}</b>${it.retry||it.challenge||r.id==="warm"||r.id==="boss"?"":". It comes back at the end."}</div><button class="btn soft" data-a="sayword">${SMALL_SPK} Hear it again</button>`;
       foot = `<button class="btn primary big block" data-a="next">Next</button>`;
     } else {
       foot = `<div class="grown"><div class="label">Grown-up taps</div><div class="btns">
@@ -218,8 +237,9 @@ function renderCard(){
   if(it.type==="passage"){
     const r1 = session.scroll && session.scroll.r1, res = it.phase==="done" ? passageResult(it) : null;
     body = `<span class="tag" style="background:var(--sun-soft);color:var(--ink)">${it.read===1 ? "First read" : "Read it again"}</span>${passageHTML(it.p, it)}`;
-    if(it.phase==="ready") foot = `<div class="hint" style="text-align:center;max-width:none">${it.read===1 ? "Grown-up: tap Start as she begins. Tap any word she misses or needs help with." : "Can she read it even more smoothly this time?"}</div><button class="btn primary big block" data-a="pstart">▶ Start reading</button>`;
-    else if(it.phase==="reading") foot = `<div class="row"><span class="ptime" id="ptime">0s</span><button class="btn good big" style="flex:1" data-a="pdone">✓ Done</button></div>`;
+    const gb = guideOn(it) ? guideBar(it) : "";
+    if(it.phase==="ready") foot = `${gb}<div class="hint" style="text-align:center;max-width:none">${it.read===1 ? "Grown-up: tap Start as she begins. Tap any word she misses or needs help with." : "Can she read it even more smoothly this time?"}</div><button class="btn primary big block" data-a="pstart">▶ Start reading</button>`;
+    else if(it.phase==="reading") foot = `${gb}<div class="row"><span class="ptime" id="ptime">0s</span><button class="btn good big" style="flex:1" data-a="pdone">✓ Done</button></div>`;
     else {
       const cmp = it.read===2 && r1 ? (res.secs < r1.secs ? ` · <b>${r1.secs - res.secs}s faster!</b>` : res.secs===r1.secs ? " · same time" : "") : "";
       foot = `<div class="presult">${res.timed ? `${res.n} words in ${res.secs}s, ${res.e} missed → <b>${res.wcpm} words a minute</b>, ${Math.round(res.acc*100)}% right${cmp}` : `${res.e} missed, ${Math.round(res.acc*100)}% right. <b>Timing looked too quick</b>, so words per minute won't be saved this time.`}<br><span class="muted">Tap a word to fix a mark.</span></div><button class="btn primary big block" data-a="pnext">Next</button>`;
@@ -253,9 +273,28 @@ function renderCard(){
   const slow = (it.type==="choice" || it.type==="build") && !it.done ? slowWordOf(it) : null;
   if(slow) body += `<button class="link" data-a="slow" style="padding:2px 8px">🐢 Say it slowly</button>`;
   if(it.gt && !it.done) foot = `<button class="btn soft block" data-a="gttip">🐊 alligator trick</button>`;
-  app.innerHTML = `${topbar()}<span class="mode ${meta.mode}">${MODE_LABEL[meta.mode]}</span><div class="card${it.challenge?" challenge":""}${it.type==="passage"||it.type==="listen"||it.type==="minute"?" read":""}" id="card">${body}</div>${powersRow(it)}${foot}`;
+  if(it.boss && !it.challenge) body = `<span class="tag boss">⚔️ Boss hit!</span>` + body.replace(/^<span class="tag[^"]*"[^>]*>[^<]*<\/span>/, "");
+  app.innerHTML = `${topbar()}<span class="mode ${meta.mode}">${MODE_LABEL[meta.mode]}</span><div class="card${it.challenge?" challenge":""}${it.boss?" boss":""}${it.type==="passage"||it.type==="listen"||it.type==="minute"?" read":""}" id="card">${body}</div>${powersRow(it)}${foot}`;
   if(it.type==="passage" && it.phase==="reading") tickTimer(it);
 }
+/* Reading guide (Nov 2026): on Story Scrolls the text is big, one sentence per line, and the line she's on is
+   lit up while the rest fades, so she doesn't lose her place. ▼ moves the light down a line (the grown-up or she
+   taps it); tapping words still marks misses. It turns off once she's done, so every word can be checked. */
+const guideOn = it => state.settings.guide && it && it.type==="passage" && it.phase!=="done";
+function guideBar(it){
+  const n = sentencesOf(it.p).length, gi = it.gi||0;
+  return `<div class="guidebar"><button class="btn soft" data-a="gprev" aria-label="Back one line" ${gi<=0?"disabled":""}>▲</button>
+    <span class="muted">Line ${gi+1} of ${n}</span><button class="btn primary" data-a="gnext" aria-label="Next line" ${gi>=n-1?"disabled":""}>▼ Next line</button></div>`;
+}
+function guideScroll(){
+  const c = document.getElementById("card"), el = c && c.querySelector(".ps.cur, .ps.now"); if(!el) return;
+  const top = el.offsetTop - c.clientHeight/2 + el.offsetHeight/2;
+  try{ c.scrollTo({top:Math.max(0, top), behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }catch(e){ c.scrollTop = Math.max(0, top); }
+}
+Object.assign(ACTIONS, {
+  gnext: () => { const it = curItem(); if(it.type!=="passage") return; it.gi = Math.min(sentencesOf(it.p).length-1, (it.gi||0)+1); render(); },
+  gprev: () => { const it = curItem(); if(it.type!=="passage") return; it.gi = Math.max(0, (it.gi||0)-1); render(); }
+});
 /* Item states the power-ups care about. */
 const scorable = it => it.type==="read" || it.type==="choice" || it.type==="build";
 const openItem = it => scorable(it) && !it.done && !it.rescuing && it.phase!=="helped" && !it.retry;
@@ -275,18 +314,22 @@ function powersRow(it){
     if(P && session.rescues+session.rescued>0) b.push(`<button class="pbtn" data-a="rescue" ${openItem(it)&&session.rescues>0?"":"disabled"} aria-label="Sir Prickles rescue, ${session.rescues} left">${prkBadge()} Rescue ×${session.rescues}</button>`);
     if(P && session.sniffs+session.sniffed>0) b.push(`<button class="pbtn" data-a="sniff" ${openItem(it)&&canSniff(it)&&session.sniffs>0?"":"disabled"} aria-label="Sniff out a wrong answer, ${session.sniffs} left">👃 Sniff ×${session.sniffs}</button>`);
     if(P && session.shields+session.shielded>0) b.push(`<span class="pbtn" style="border-style:dashed" title="Keeps your combo safe after a miss">🛡️ ×${session.shields}</span>`);
+    if(session.ember+session.embered>0) b.push(`<button class="pbtn ember" data-a="ember" ${openItem(it)&&session.ember>0?"":"disabled"} aria-label="Ember's happy fire: the next 3 right answers get a bonus star">🐲 Fire ×${session.ember}</button>`);
+    if(session.dig>0 || session.dug) b.push(`<button class="pbtn" data-a="dig" ${openItem(it)&&session.dig>0?"":"disabled"} aria-label="Gimble digs for treasure">⛏️ Dig ×${session.dig}</button>`);
     if(cakesLeft()>0) b.push(`<span class="pbtn" style="border-style:dashed" title="Honey cakes: after a miss, try again for the star">🍯 ×${cakesLeft()}</span>`);
   }
   return b.length ? `<div class="powers">${b.join("")}</div>` : "";
 }
 
-/* End of night: lastResult.phase goes win → chest → story (each a tap), then back to the map. */
+/* End of night: lastResult.phase goes win → chest → story (each a tap), then back to the map.
+   lastResult.q is the quest the battle belonged to (a finale moves questNum on before these screens show). */
+const resQuest = res => QUESTS[res && res.q!==undefined ? res.q : questIdx()];
 function endNextLabel(res){ return res.phase==="win" && res.chest ? "Open the treasure chest" : (res.phase!=="story" && res.chapter ? "Story time 📖" : (res.finale ? "Start a new quest" : "Back to the map")); }
 function renderEnd(){
-  const res = lastResult;
+  const res = lastResult, Q = resQuest(res);
   if(res.phase==="chest") return renderChest(res);
-  if(res.phase==="story") return renderChapter(res.stop, res);
-  const s = STOPS[res.stop], L = s.loot, score = res.stars + res.bonus;
+  if(res.phase==="story") return renderChapter(res.stop, res, res.q);
+  const s = Q.stops[res.stop], L = s.loot, score = res.stars + res.bonus;
   const sum = `<div class="sumrow">
       <span class="chip"><span class="star">★</span> ${score} stars${res.bonus?` <span class="muted" style="font-weight:400">(${res.bonus} bonus)</span>`:""}</span>
       ${res.gems?`<span class="chip"><span class="gemc">✦</span> ${res.gems} gem${res.gems===1?"":"s"}</span>`:""}
@@ -295,127 +338,158 @@ function renderEnd(){
   const btn = `<button class="btn primary big block" data-a="endnext">${endNextLabel(res)}</button>`;
   if(res.finale){
     app.innerHTML = `<div class="intro">
-      <div class="finale" aria-hidden="true"><span class="vol">🌋</span><span class="tater">🥔</span><span class="boom">💥</span></div>
-      <h2>The Potato of Doom is destroyed!</h2>
+      <div class="finale ${Q.id}" aria-hidden="true">${Q.finaleArt}</div>
+      <h2>${esc(Q.finaleTitle)}</h2>
       <div class="storytext">${esc(s.win)}</div>
-      <div class="banner">🏆 Potato Slayer${res.questNum>1?" × "+res.questNum:""}</div>
+      <div class="banner">${Q.trophy[0]} ${esc(Q.trophy[1])}</div>
       ${sum}</div>${btn}`;
     confetti(); speak([s.win, starsPhrase(Math.min(90, score))]); return;
   }
   app.innerHTML = `<div class="intro">
       ${res.newBest?`<div class="banner pop">New personal best!</div>`:""}
+      ${res.boss?`<div class="banner pop" style="background:var(--oops-soft);color:var(--oops)">⚔️ Boss defeated!</div>`:""}
       <div class="enemybig defeated" aria-hidden="true">${s.e}</div>
-      <h2>You defeated ${s.name.startsWith("The ")?"":"the "}${esc(s.name)}!</h2>
+      <h2>You defeated ${esc(/^The /.test(s.name) ? s.name.replace(/^The /, "the ") : /^[A-Z][a-z]+ the /.test(s.name) ? s.name : "the " + s.name)}!</h2>
       <div class="storytext">${esc(s.win)}</div>
       <div class="loot pop"><span class="le">${L[0]}</span><span>${esc(L[1])}<br><span class="muted" style="font-size:13px">${L[2]?"joined your party!":"added to your satchel"}</span></span></div>
       ${sum}
     </div>${btn}`;
-  if(res.newBest) confetti();
+  if(res.newBest || res.boss) confetti();
   speak([s.win, starsPhrase(Math.min(90, score))]);
 }
-const CHEST_SVG = `<svg viewBox="0 0 120 100" aria-hidden="true">
-  <rect x="14" y="46" width="92" height="46" rx="5" fill="#B86E38" stroke="#5E3415" stroke-width="3"/>
-  <rect x="26" y="46" width="8" height="46" fill="#E0B44A"/><rect x="86" y="46" width="8" height="46" fill="#E0B44A"/>
-  <g class="lid"><path d="M14 48 Q14 20 60 20 Q106 20 106 48 Z" fill="#9C5B2E" stroke="#5E3415" stroke-width="3"/>
-    <path d="M26 46 Q26 26 30 24 L38 23 Q34 30 34 46Z M86 46 Q86 30 82 23 L90 24 Q94 26 94 46Z" fill="#E0B44A"/></g>
-  <rect x="52" y="42" width="16" height="18" rx="3" fill="#E0B44A" stroke="#5E3415" stroke-width="2.5"/><circle cx="60" cy="50" r="2.6" fill="#5E3415"/>
+/* Chest tiers: wood, silver, gold, crystal (boss nights). */
+const CHEST_COL = {wood:["#B86E38","#9C5B2E","#E0B44A"], silver:["#AEB7C2","#8A97A8","#F4F7FA"], gold:["#E8B83A","#C9962A","#FFF1B8"], crystal:["#7FD3F7","#5AA9E6","#E9FBFF"]};
+function chestSVG(tier = "wood"){
+  const [body, lid, band] = CHEST_COL[tier] || CHEST_COL.wood;
+  return `<svg viewBox="0 0 120 100" aria-hidden="true">
+  <rect x="14" y="46" width="92" height="46" rx="5" fill="${body}" stroke="#5E3415" stroke-width="3"/>
+  <rect x="26" y="46" width="8" height="46" fill="${band}"/><rect x="86" y="46" width="8" height="46" fill="${band}"/>
+  <g class="lid"><path d="M14 48 Q14 20 60 20 Q106 20 106 48 Z" fill="${lid}" stroke="#5E3415" stroke-width="3"/>
+    <path d="M26 46 Q26 26 30 24 L38 23 Q34 30 34 46Z M86 46 Q86 30 82 23 L90 24 Q94 26 94 46Z" fill="${band}"/></g>
+  <rect x="52" y="42" width="16" height="18" rx="3" fill="${band}" stroke="#5E3415" stroke-width="2.5"/><circle cx="60" cy="50" r="2.6" fill="#5E3415"/>
+  ${tier==="crystal" ? star4(18, 18, 7, "#E9FBFF", "spk") + star4(104, 26, 6, "#E9FBFF", "spk s2") : tier==="gold" ? star4(104, 24, 5, "#FFF1B8", "spk") : ""}
 </svg>`;
+}
+const CHEST_SVG = chestSVG("wood");
+const CHEST_NAME = {wood:"A treasure chest!", silver:"A silver chest!", gold:"A golden chest!", crystal:"A crystal chest!"};
 function chestRewards(res){
   const out = [], c = res.chest;
   if(c.honey) out.push(["🍯", c.honey===1 ? "A honey cake" : c.honey+" honey cakes", "After a miss, eat one to try again for the star"]);
-  if(c.gem) out.push(["✦", "A shiny gem", "Gems make new gear"]);
+  if(c.gem) out.push(["✦", c.gem===1 ? "A shiny gem" : c.gem+" shiny gems", "Spend gems at Gimble's forge"]);
+  if(res.dug) out.push([res.dug==="gem" ? "⛏️" : "🍯", res.dug==="gem" ? "Gimble dug up a gem" : "Gimble dug up a honey cake", ""]);
   if(res.streakGem) out.push(["✦", `Bonus gem: ${res.streakGem} nights in a row!`, ""]);
-  res.forged.forEach(g => out.push([g.e, g.name, "Forged from your gems!"]));
+  res.drops.forEach(g => out.push([g.e, g.name, "Legendary! " + PERKS[g.perk], "legend"]));
+  if(res.bossGems) out.push(["⚔️", `Boss bonus: ${res.bossGems} gems`, "For beating the boss"]);
+  res.bounties.forEach(b => out.push([b.e, "Bounty done: " + b.label, `+${b.reward} gems`]));
+  if(res.hero && res.hero.to > res.hero.from) out.push([heroBadge("mid"), res.hero.rankTo!==res.hero.rankFrom ? `New rank: ${res.hero.rankTo}!` : `You reached level ${res.hero.to}!`, res.hero.rankTo!==res.hero.rankFrom ? "Your magic glows brighter" : "Hero level up"]);
   if(res.prk && res.prk.to > res.prk.from) out.push([prkBadge("mid"), `${prkName(res.prk.to)} · level ${res.prk.to}`, "Sir Prickles leveled up!"]);
   if(res.grow.length) out.push(["🌱", "New magic unlocked!", "Harder spells from now on"]);
   return out;
 }
 function renderChest(res){
-  const open = res.chestOpen;
+  const open = res.chestOpen, tier = res.chest.tier || "wood";
   app.innerHTML = `<div class="intro">
-      <h2>${open?"Treasure!":"A treasure chest!"}</h2>
-      <button class="chest${open?" open":""}" data-a="openchest" aria-label="Open the treasure chest">${CHEST_SVG}</button>
-      ${open?`<div class="rewards">${chestRewards(res).map(r => `<div class="loot pop"><span class="le">${r[0]}</span><span>${esc(r[1])}${r[2]?`<br><span class="muted" style="font-size:13px">${esc(r[2])}</span>`:""}</span></div>`).join("")}</div>
-        <div class="muted">${state.inventory.honeycake} honey cake${state.inventory.honeycake===1?"":"s"} · ${state.gems} gem${state.gems===1?"":"s"}${nextGear()?` · next gear at ${nextGear().cost}`:""}</div>`
+      <h2>${open?"Treasure!":esc(CHEST_NAME[tier])}</h2>
+      <button class="chest ${tier}${open?" open":""}" data-a="openchest" aria-label="Open the treasure chest">${chestSVG(tier)}</button>
+      ${open?`<div class="rewards">${chestRewards(res).map(r => `<div class="loot pop${r[3]?" "+r[3]:""}"><span class="le">${r[0]}</span><span>${esc(r[1])}${r[2]?`<br><span class="muted" style="font-size:13px">${esc(r[2])}</span>`:""}</span></div>`).join("")}</div>
+        <div class="muted">${state.inventory.honeycake} honey cake${state.inventory.honeycake===1?"":"s"} · ${state.gems} gem${state.gems===1?"":"s"}${nextGear()?` · cheapest gear ${nextGear().cost} ✦`:""}</div>`
       :`<div class="kid">Tap to open it!</div>`}
-    </div>${open?`<button class="btn primary big block" data-a="endnext">${endNextLabel(res)}</button>`:""}`;
+    </div>${open?`${res.canForge?`<button class="btn good block" data-a="forge">⚒️ Visit the forge (${state.gems} ✦)</button>`:""}<button class="btn primary big block" data-a="endnext">${endNextLabel(res)}</button>`:""}`;
 }
 function chestSpeech(res){
-  const c = res.chest, parts = [c.gem && c.honey ? LINES.chest.both : c.gem ? LINES.chest.gem1 : c.honey===2 ? LINES.chest.honey2 : LINES.chest.honey1];
+  const c = res.chest, tier = c.tier || "wood", parts = [];
+  if(tier!=="wood") parts.push(tier==="crystal" && !res.drops.length ? LINES.chest.crystalPlain : LINES.chest[tier]);
+  parts.push(c.gem===2 ? (c.honey ? LINES.chest.gem2honey : LINES.chest.gem2) : c.gem && c.honey ? LINES.chest.both : c.gem ? LINES.chest.gem1 : c.honey===2 ? LINES.chest.honey2 : LINES.chest.honey1);
   if(res.streakGem) parts.push(res.streakGem, LINES.streak);
-  res.forged.forEach(g => parts.push(gearSay(g)));
+  if(res.drops.length) parts.push(LINES.bossWin);
+  res.drops.forEach(g => parts.push(gearSay(g)));
+  if(res.bounties.length) parts.push(LINES.bounty);
+  if(res.hero && res.hero.to > res.hero.from){ if(res.hero.rankTo!==res.hero.rankFrom && RANK_LINES[res.hero.rankTo]) parts.push(RANK_LINES[res.hero.rankTo]); else if(res.hero.to <= 120) parts.push(LINES.heroLevel, res.hero.to); else parts.push(LINES.heroLevelUp); }
   if(res.prk && res.prk.to > res.prk.from) parts.push(LINES.levelUp, res.prk.to, V("p", PRK_LEVEL_LINES[res.prk.to]));
   if(res.grow.length) parts.push(V("b", LINES.grow));
+  if(res.canForge) parts.push(LINES.forgeMore);
   return parts;
 }
-/* Chapter i, plus (after a battle, every other night) one line about what happened tonight. */
-function chapterLines(i, res){
-  const c = CHAPTERS[i], lines = c.lines.slice(), n = res ? res.night||0 : 0;
+/* Chapter i of quest q, plus (after a battle, every other night) one line about what happened tonight. */
+function chapterLines(i, res, q){
+  const qi = q!==undefined && q!==null ? q : res && res.q!==undefined ? res.q : questIdx(), Q = QUESTS[qi] || curQuest();
+  const c = Q.chapters[i], lines = c.lines.slice(), n = res ? res.night||0 : 0;
   if(res && !res.finale && n % 2 === 0){
     const tail = res.rescued ? "rescue" : res.flawless ? "perfect" : res.bestCombo>=8 ? "combo" : res.chSolved ? "challenge" : null;
     if(tail){ const v = CHAPTER_TAILS[tail]; lines.push(v[Math.floor(n/2) % v.length]); }
   }
   return lines;
 }
-const WHO = {b:"Bramblewick", p:"Sir Prickles", g:"The Gloom King"};
-function renderChapter(i, res){
-  const c = CHAPTERS[i], lines = chapterLines(i, res), s = STOPS[i];
-  const html = lines.map(l => typeof l==="string" ? `<p>${esc(l)}</p>` : `<p><span class="who ${l.v}">${WHO[l.v]}:</span> “${esc(l.t)}”</p>`).join("");
-  app.innerHTML = `<div class="topbar">${res?"":`<button class="iconbtn" data-a="home" aria-label="Back to the map">←</button>`}<div class="title">Chapter ${i+1}</div></div>
+const WHO = {b:"Bramblewick", p:"Sir Prickles", g:"The Gloom King", m:"The Monster of Death", w:"Wren", d:"Gimble", q:"Queen Garnet", o:"Captain Splash"};
+let chapterBook = 0;
+function renderChapter(i, res, q){
+  q = q!==undefined && q!==null ? q : res ? res.q : questIdx();
+  const Q = QUESTS[q] || curQuest(), c = Q.chapters[i], lines = chapterLines(i, res, q), s = Q.stops[i];
+  const who = l => l.v==="q" && q===1 && i < 24 ? "The hooded stranger" : WHO[l.v];
+  const html = lines.map(l => typeof l==="string" ? `<p>${esc(l)}</p>` : `<p><span class="who ${l.v}">${who(l)}:</span> “${esc(l.t)}”</p>`).join("");
+  app.innerHTML = `<div class="topbar">${res?"":`<button class="iconbtn" data-a="home" aria-label="Back to the map">←</button>`}<div class="title">${q>0?"Book "+(q+1)+" · ":""}Chapter ${i+1}</div></div>
     <div class="intro chapter">
-      <div class="chapart" aria-hidden="true">${i===2 ? prkBadge("mid") : s.loot[0]}</div>
+      <div class="chapart" aria-hidden="true">${i===2 && q===0 ? prkBadge("mid") : s.loot[0]}</div>
       <h2>${esc(c.t)}</h2>
       <div class="chtext">${html}</div>
       ${c.clue?`<div class="loot clue"><span class="le">${c.clue[0]}</span><span><span class="muted" style="font-size:13px">Mystery clue</span><br>${esc(c.clue[1])}</span></div>`:""}
-      ${chapterQHTML(i, res)}
+      ${chapterQHTML(i, res, q)}
     </div>
     <div class="row"><button class="btn soft" data-a="saychapter" aria-label="Hear the chapter">${SMALL_SPK}</button>
       <button class="btn primary big" style="flex:1" data-a="${res?"endnext":"home"}">${res&&res.finale?"Start a new quest":"Back to the map"}</button></div>`;
 }
 /* One listening-comprehension question under each chapter. Counts toward stats only after a real battle. */
 let chq = null;
-function chapterQ(i, res){
-  if(!CHAPTER_Q[i]) return null;
-  if(!chq || chq.i!==i || chq.res!==res) chq = {i, res, opts:shuffle(CHAPTER_Q[i].o.map((t, j) => ({t, ok:j===0}))), picked:null};
+function chapterQ(i, res, q){
+  q = q!==undefined && q!==null ? q : res ? res.q : questIdx();
+  const Q = QUESTS[q] || curQuest(); if(!Q.chq[i]) return null;
+  if(!chq || chq.i!==i || chq.res!==res || chq.q!==q) chq = {i, res, q, Q:Q.chq[i], key:Q.qkey+i, opts:shuffle(Q.chq[i].o.map((t, j) => ({t, ok:j===0}))), picked:null};
   return chq;
 }
-function chapterQHTML(i, res){
-  const Q = chapterQ(i, res); if(!Q) return "";
+function chapterQHTML(i, res, q){
+  const C = chapterQ(i, res, q); if(!C) return "";
   return `<div class="panel chq"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">Story question</div>
-    <div style="font-size:19px;font-weight:700">${esc(CHAPTER_Q[i].q)}</div>
-    ${Q.opts.map((o, j) => { const done = Q.picked!==null && Q.opts[Q.picked].ok, cls = done && o.ok ? " right" : Q.picked===j && !o.ok ? " wrong" : "";
-      return `<button class="choice text${cls}" data-a="chq" data-i="${j}" ${done || (Q.picked===j && !o.ok) ? "disabled" : ""}>${esc(o.t)}</button>`; }).join("")}</div>`;
+    <div style="font-size:19px;font-weight:700">${esc(C.Q.q)}</div>
+    ${C.opts.map((o, j) => { const done = C.picked!==null && C.opts[C.picked].ok, cls = done && o.ok ? " right" : C.picked===j && !o.ok ? " wrong" : "";
+      return `<button class="choice text${cls}" data-a="chq" data-i="${j}" ${done || (C.picked===j && !o.ok) ? "disabled" : ""}>${esc(o.t)}</button>`; }).join("")}</div>`;
 }
-const chapterQParts = (i, res) => { const Q = chapterQ(i, res); return Q ? [LINES.chq, CHAPTER_Q[i].q, ...Q.opts.map(o => o.t)] : []; };
+const chapterQParts = (i, res, q) => { const C = chapterQ(i, res, q); return C ? [LINES.chq, C.Q.q, ...C.opts.map(o => o.t)] : []; };
+/* Unlocked chapters per book: finished quests are whole; the current one is up to tonight's stop. */
+const bookUnlocked = k => questDone(k) ? QUESTS[k].chapters.length : questIdx()===k ? stopIdx() : 0;
 function showStoryList(){
-  const n = storyUnlocked();
-  dialog(`<h3>📖 The story so far</h3><div class="chlist">${CHAPTERS.slice(0, n).map((c,i) => `<button data-ch="${i}"><span style="font-size:24px">${STOPS[i].loot[0]}</span><span>${i+1}. ${esc(c.t)}</span></button>`).join("")}</div>`, [{label:"Close", cls:"primary"}]);
-  document.querySelectorAll("[data-ch]").forEach(b => b.addEventListener("click", () => { b.closest(".overlay").remove(); chapterView = +b.dataset.ch; view = "chapter"; render(); speak(chapterLines(chapterView).concat(chapterQParts(chapterView, null))); }));
+  const books = QUESTS.map((Q, k) => ({Q, k, n:bookUnlocked(k)})).filter(b => b.n);
+  dialog(`<h3>📖 The story so far</h3>${books.reverse().map(({Q, k, n}) => `<div class="label" style="text-align:left">${esc(Q.book)}</div><div class="chlist">${Q.chapters.slice(0, n).map((c,i) => `<button data-ch="${i}" data-bk="${k}"><span style="font-size:24px">${Q.stops[i].loot[0]}</span><span>${i+1}. ${esc(c.t)}</span></button>`).join("")}</div>`).join("")}`, [{label:"Close", cls:"primary"}]);
+  document.querySelectorAll("[data-ch]").forEach(b => b.addEventListener("click", () => { b.closest(".overlay").remove(); chapterView = +b.dataset.ch; chapterBook = +b.dataset.bk; view = "chapter"; render(); speak(chapterLines(chapterView, null, chapterBook).concat(chapterQParts(chapterView, null, chapterBook))); }));
+  artify(document.querySelector(".overlay"));
 }
-const storyUnlocked = () => state.questNum>1 ? CHAPTERS.length : stopIdx();
+const storyUnlocked = () => QUESTS.some((Q, k) => bookUnlocked(k) > 0);
 function confetti(){
   const c = document.createElement("div"); c.className = "confetti";
   for(let i=0;i<26;i++){ const s = document.createElement("span"); s.textContent = pick(["★","✦","✧"]); s.style.left = Math.random()*100+"%"; s.style.animationDelay = (Math.random()*0.8)+"s"; s.style.fontSize = (16+Math.random()*20)+"px"; c.appendChild(s); }
   document.body.appendChild(c); setTimeout(() => c.remove(), 3400);
 }
 function showSatchel(){
-  const cur = stopIdx(), got = STOPS.slice(0, cur).map(s => s.loot);
-  const party = (state.questNum>1 ? STOPS.map(s => s.loot) : got).filter(l => l[2]), items = got.filter(l => !l[2]), trophies = state.questNum - 1;
-  const partyHtml = [[hero().e, "You!"]].concat(party).map(l => l[3]==="prickles"
-    ? `<div class="satitem">${prkBadge("mid")}${esc(prkName().split(",")[0])}<br><span class="muted">Level ${prkLevel()}</span></div>`
+  const Q = curQuest(), cur = stopIdx(), got = STOPS.slice(0, cur).map(s => s.loot);
+  const party = COMPANIONS().filter(l => joined(l[3])), items = got.filter(l => !l[2]);
+  const partyHtml = [["you", "You!"]].concat(party).map(l => l[0]==="you"
+    ? `<div class="satitem">${heroBadge("mid")}${esc(heroRank())}<br><span class="muted">Level ${heroLevel()}</span></div>`
+    : l[3]==="prickles" ? `<div class="satitem">${prkBadge("mid")}${esc(prkName().split(",")[0])}<br><span class="muted">Level ${prkLevel()}</span></div>`
     : `<div class="satitem"><span>${l[0]}</span>${esc(l[1].split(" the ")[0])}</div>`).join("");
-  const gear = GEAR.filter(g => state.gear.includes(g.id)), ng = nextGear();
-  const clues = CHAPTERS.slice(0, storyUnlocked()).filter(c => c.clue);
+  const gear = worn(), ng = nextGear();
+  const clues = Q.chapters.slice(0, storyUnlocked() ? bookUnlocked(questIdx()) : 0).filter(c => c.clue);
+  const tro = trophies();
   dialog(`<h3>🎒 Your satchel</h3>
     <div class="satsec"><div class="label">Your party</div><div class="satgrid">${partyHtml}</div></div>
     <div class="satsec"><div class="label">Supplies</div><div class="satgrid">
       <div class="satitem"><span>🍯</span>${state.inventory.honeycake} honey cake${state.inventory.honeycake===1?"":"s"}</div>
       <div class="satitem"><span class="gemc">✦</span>${state.gems} gem${state.gems===1?"":"s"}</div>
-      ${ng?`<div class="satitem"><span style="opacity:.5">${ng.g.e}</span>Next: ${ng.cost} gems</div>`:""}</div></div>
-    ${gear.length?`<div class="satsec"><div class="label">Gear</div><div class="satgrid">${gear.map(g => `<div class="satitem"><span>${g.e}</span>${esc(g.who==="hero" ? g.name+" for your "+hero().tool : g.name)}</div>`).join("")}</div></div>`:""}
+      ${ng?`<div class="satitem"><span style="opacity:.5">${ng.g.e}</span>Forge from ${ng.cost} gems</div>`:""}</div></div>
+    ${gear.length?`<div class="satsec"><div class="label">Gear you're wearing</div><div class="satgrid">${gear.map(g => `<div class="satitem r-${g.rar}"><span>${g.e}</span>${esc(g.who==="hero" && g.slot==="gem" ? g.name+" for your "+hero().tool : g.name)}</div>`).join("")}</div></div>`:""}
+    <div class="satsec"><div class="label">Quest board</div>${bountyHTML()}</div>
     <div class="satsec"><div class="label">Treasures</div>${items.length?`<div class="satgrid">${items.map(l => `<div class="satitem"><span>${l[0]}</span>${esc(l[1])}</div>`).join("")}</div>`:`<div class="muted">Defeat enemies to find treasures!</div>`}</div>
     ${clues.length?`<div class="satsec"><div class="label">Mysteries</div>${clues.map(c => `<div class="loot clue" style="font-size:14px;padding:8px 12px"><span class="le" style="font-size:26px">${c.clue[0]}</span><span>${esc(c.clue[1])}</span></div>`).join("")}</div>`:""}
-    ${trophies?`<div class="satsec"><div class="label">Trophies</div><div class="satgrid"><div class="satitem"><span>🏆</span>Potato Slayer × ${trophies}</div></div></div>`:""}
-    <div class="satsec"><div class="label">Still carrying</div><div class="satgrid"><div class="satitem"><span class="potato">🥔</span>Potato of Doom</div></div></div>`, [{label:"Close", cls:"primary"}]);
+    <div class="satsec"><div class="label">Monster book</div>${bestiaryHTML()}</div>
+    ${tro.length?`<div class="satsec"><div class="label">Trophies</div><div class="satgrid">${tro.map(t => `<div class="satitem"><span>${t.Q.trophy[0]}</span>${esc(t.Q.trophy[1])}${t.n>1?" × "+t.n:""}</div>`).join("")}</div></div>`:""}
+    <div class="satsec"><div class="label">${esc(Q.carry)}</div><div class="satgrid"><div class="satitem"><span class="relic ${Q.id}">${Q.relic}</span>${esc(Q.relicName)}</div></div></div>`, [{label:"Close", cls:"primary"}]);
+  wireBestiary(document.querySelector(".overlay"));
 }
-

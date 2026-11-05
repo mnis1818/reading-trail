@@ -54,10 +54,13 @@ async function run(label, state) {
       if (await has('[data-a=cake]') && Math.random() < .7) { used.cake++; await page.click('[data-a=cake]', { force: true }); await shot('cake'); continue; }
       if (await has('[data-a=rescue]') && Math.random() < .08) { used.rescue++; await page.click('[data-a=rescue]', { force: true }); await page.waitForTimeout(150); await shot('rescue'); continue; }
       if (await has('[data-a=sniff]') && Math.random() < .2) { used.sniff++; await page.click('[data-a=sniff]'); await shot('sniff'); continue; }
+      if (await has('[data-a=ember]') && Math.random() < .3) { used.ember = (used.ember || 0) + 1; await page.click('[data-a=ember]'); await shot('ember'); continue; }
+      if (await has('[data-a=dig]') && Math.random() < .3) { used.dig = (used.dig || 0) + 1; await page.click('[data-a=dig]'); await shot('dig'); continue; }
+      if (it.type === 'passage' && it.phase !== 'done' && await has('[data-a=gnext]') && Math.random() < .6) { used.guide = (used.guide || 0) + 1; await page.click('[data-a=gnext]'); await shot('guide'); continue; }
       if (it.type === 'read') { await page.click(it.phase === 'helped' ? '[data-a=next]' : (Math.random() < .2 ? '[data-o=miss]' : '[data-o=fluent]')); continue; }
       if (it.type === 'choice') {
         let i = it.opts.findIndex(o => Math.random() < .8 ? o.c : (!o.c && !o.s)); if (i < 0) i = it.opts.findIndex(o => o.c);
-        await page.click(`[data-a=choose][data-i="${i}"]`); continue;
+        try { await page.click(`[data-a=choose][data-i="${i}"]`, { timeout: 5000 }); } catch (e) { console.log("STUCK", JSON.stringify(await page.evaluate(() => ({ view, rid: curRound().id, it: { ...curItem(), options: curItem().options.length }, html: document.getElementById("app").innerHTML.slice(0, 800) }))), "ERRORS", JSON.stringify(errors)); throw e; } continue;
       }
       if (it.type === 'build') {
         const right = it.tiles.findIndex(t => !t.used && t.t === it.g[it.filled]);
@@ -89,6 +92,18 @@ async function run(label, state) {
     await play(type);
     await endFlow(type);
   }
+  // a boss night (every 5th stop ends with a boss phase and a crystal chest)
+  await page.evaluate(() => { while (!isBossStop(stopIdx()) || stopIdx() >= STOPS.length - 1) state.steps++; state.settings.next = 'words'; render(); });
+  await page.click('[data-a=start]'); await page.waitForTimeout(250); await shot('story-boss');
+  await page.click('[data-a=fight]'); await play('boss'); used.boss = 1; await endFlow('boss');
+  // the forge: buy something, wear something; the quest board
+  await page.evaluate(() => { state.gems += 12; render(); });
+  await page.click('[data-a=forge]', { force: true }); await page.waitForTimeout(200); await shot('forge');
+  const buy = await page.$('[data-a=forgebuy]:not([disabled])'); if (buy) { await buy.click(); used.forge = 1; await page.waitForTimeout(200); await shot('forge-bought'); }
+  await page.click('[data-a=forgetab][data-v=wear]'); await shot('forge-wear');
+  const wearb = await page.$('[data-a=forgewear]'); if (wearb) { await wearb.click(); used.wear = 1; }
+  await page.click('[data-a=forgeback]'); await page.waitForTimeout(150);
+  await page.click('[data-a=board]', { force: true }); await page.waitForTimeout(150); await shot('board'); await page.evaluate(() => document.querySelector('.overlay').remove());
   // grown-up area, satchel and story list all render
   await page.evaluate(() => { view = 'parent'; parentTab = 'progress'; render(); }); await shot('parent-progress');
   await page.evaluate(() => { parentTab = 'settings'; render(); }); await shot('parent-settings');
@@ -97,22 +112,34 @@ async function run(label, state) {
   await page.click('[data-ch="0"]'); await page.waitForTimeout(200); await shot('chapter-replay');
   await page.click('[data-a=home]');
   // finale: jump to the last stop and win a one-item battle
-  await page.evaluate(() => { state.steps = state.questStart + STOPS.length - 1; render(); });
-  await page.click('[data-a=start]'); await page.click('[data-a=fight]');
-  await page.evaluate(() => { session.rounds = [session.rounds[0]]; session.rounds[0].items = session.rounds[0].items.filter(i => !i.challenge).slice(0, 1); session.hp = session.maxHp = 1; });
-  await page.click('[data-a=go]'); await page.waitForTimeout(200);
-  const t = await page.evaluate(() => curItem().type);
-  if (t === 'read') await page.click('[data-o=fluent]');
-  else { const i = await page.evaluate(() => curItem().options.findIndex(o => o.correct)); await page.click(`[data-a=choose][data-i="${i}"]`); }
-  await page.waitForTimeout(2200); await shot('finale');
-  await endFlow('finale');
+  const finale = async name => {
+    await page.evaluate(() => { state.steps = state.questStart + STOPS.length - 1; state.settings.next = 'reading'; render(); });
+    await page.click('[data-a=start]'); await page.click('[data-a=fight]');
+    await page.evaluate(() => { session.rounds = [session.rounds[0]]; session.rounds[0].items = session.rounds[0].items.filter(i => !i.challenge).slice(0, 1); session.hp = session.maxHp = 1; });
+    await page.click('[data-a=go]'); await page.waitForTimeout(200);
+    const t = await page.evaluate(() => curItem().type);
+    if (t === 'read') await page.click('[data-o=fluent]');
+    else { const i = await page.evaluate(() => curItem().options.findIndex(o => o.correct)); await page.click(`[data-a=choose][data-i="${i}"]`); }
+    await page.waitForTimeout(2200); await shot(name);
+    await endFlow(name);
+  };
+  await finale('finale');
+  // Adventure 2: the Deepfire Jewel. Home, one Story Scrolls night in the mine, a chapter, then its finale.
+  const q2 = await page.evaluate(() => ({ q: questIdx(), stop: stopIdx(), title: curQuest().title, intro: stopIntro(0).slice(0, 40) }));
+  used.quest2 = q2; await shot('q2-home');
+  await page.evaluate(() => { state.settings.next = 'stories'; });
+  await page.click('[data-a=start]'); await page.waitForTimeout(250); await shot('q2-story');
+  await page.click('[data-a=fight]'); await play('q2-stories'); await endFlow('q2-stories');
+  await page.evaluate(() => { showStoryList(); }); await shot('q2-storylist');
+  await page.evaluate(() => document.querySelector('.overlay').remove());
+  await finale('q2-finale');
   const res = await page.evaluate(() => {
     const keys = new Set(allPhrases().map(([t, p, v]) => clipKey(V(v, t))));
     return {
       fluency: state.fluency,
       sessions: state.sessions.slice(-6).map(s => `${s.type}: ${s.stars} stars (${s.bonus} bonus, ${s.gems} gems, ${s.ok}/${s.n} first try${s.wcpm ? `, ${s.wcpm} wpm` : ''})`),
       skillmap: DOMAINS.map(d => { const x = domainStats(d.id, 14); return `${d.id} ${x.ok}/${x.n}`; }).join(' · '),
-      questNum: state.questNum, gems: state.gems, gear: state.gear, honey: state.inventory.honeycake, prickles: state.prickles,
+      questNum: state.questNum, heroXp: state.heroXp, rank: heroRank(), equip: state.equip, bounties: state.bounties.done, bossWins: state.bossWins, gems: state.gems, gear: state.gear, honey: state.inventory.honeycake, prickles: state.prickles,
       tiers: state.settings.tiers, mathMax: state.settings.mathMax, growLog: state.growLog.map(l => l.msg),
       unlisted: [...new Set(window.__said.filter(k => !keys.has(k)))], fallbacks: [...new Set(window.__fb)]
     };
@@ -125,7 +152,7 @@ async function run(label, state) {
   if (errors.length || res.fallbacks.length || res.unlisted.length) failed = true;
   await browser.close();
 }
-await run('snapshot', snapshot);
+if (!process.argv.includes('--fresh-only')) await run('snapshot', snapshot);
 await run('fresh', null);
 stopServer();
 if (failed) process.exitCode = 1;

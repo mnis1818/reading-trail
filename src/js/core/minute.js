@@ -19,7 +19,7 @@ function minuteDue(){
   return !f.length || (Date.now() - new Date(f[f.length-1].d + "T12:00")) / 864e5 >= 6;
 }
 function pickMinute(){
-  const lvl = state.scrollLevel || 2, used = {};
+  const lvl = Math.min(state.scrollLevel || 2, Math.max(...MINUTE_PASSAGES.map(p => p.lvl))), used = {};   // no level-4 minute passages yet: use level 3
   (state.fluency || []).forEach(x => { used[x.id] = x.d; });
   return MINUTE_PASSAGES.filter(p => p.lvl===lvl).sort((a, b) => (used[a.id]||"").localeCompare(used[b.id]||""))[0];
 }
@@ -37,7 +37,7 @@ CARD_RENDERERS.minute = it => {
     return `<span class="pw${cls}" data-a="mw" data-i="${i}">${esc(tok)}</span>`;
   }).join(" ")).join(" ");
   const body = `<span class="tag" style="background:var(--sun-soft);color:var(--ink)">⏱ One-minute read</span>
-    <div class="passage" style="font-size:${total > 170 ? 18 : 19}px"><h3 class="ptitle">${p.e} ${esc(p.title)}</h3><p>${html}</p></div>`;
+    <div class="passage" style="font-size:${total > 170 ? 23 : 25}px"><h3 class="ptitle">${p.e} ${esc(p.title)}</h3><p>${html}</p></div>`;
   let foot;
   if(it.phase==="ready") foot = `<div class="hint" style="text-align:center;max-width:none">Grown-up: tap Start as she reads the first word. Tap any word she misses.</div><button class="btn primary big block" data-a="mstart">▶ Start the minute</button>`;
   else if(it.phase==="reading") foot = `<div class="row"><span class="ptime" id="mtime">${Math.max(0, MINUTE_SECS - Math.round((Date.now() - it.t0) / 1000))}</span><button class="btn soft big" style="flex:1" data-a="mfinish">She finished early</button></div>`;

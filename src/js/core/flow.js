@@ -1,7 +1,7 @@
 /* ---------------- flow ---------------- */
 function startSession(){
   if(!state.hero){ afterHero = "start"; view = "hero"; render(); speak(HERO_PROMPT); return; }
-  clearBattle();
+  clearBattle(); useQuest();
   session = buildSession(nextType());
   ({math:[2], words:[2,7], world:[2], stories:[5,2]}[session.type] || [2]).forEach(loadPack);  // tonight's packs, while the story plays
   if(!session.rounds.length){ dialog(`<h3>Nothing to practice</h3><div class="muted">Turn on some rounds in Grown-ups → Settings.</div>`, [{label:"OK"}]); session = null; return; }
@@ -33,8 +33,8 @@ function enterCard(fromIntro){
   if(it.seq && !it.challenge){ setTimeout(() => speakSeq(it, q), q ? 0 : 250); return; }
   if(it.challenge && !it.announced){
     it.announced = true; sfx("challenge");
-    if(it.type==="read") speak(LINES.challengeWord, q);
-    else speak([LINES.challenge].concat(it.type==="build" ? it.word : it.say), q);
+    if(it.type==="read") speak(vary("challengeWord"), q);
+    else speak([vary("challenge")].concat(it.type==="build" ? it.word : it.say), q);
     return;
   }
   if(it.type==="choice" && !it.noHear) setTimeout(() => speak(it.say, q), q ? 0 : 250);
@@ -65,16 +65,22 @@ function judge(it, outcome){
   }
   session.firstOk++; addStar();
   session.combo++; session.bestCombo = Math.max(session.bestCombo, session.combo);
-  const notes = [];
-  if(it.challenge){ session.chSolved++; session.gems++; notes.push("✦ Gem!"); }
-  if(struggled){ session.bonus++; session.comebacks++; notes.push("💪 Comeback! +1"); }
-  if(session.combo%5===0){ session.bonus++; notes.push(`🔥 ${session.combo} in a row! +1`); }
-  if(Math.random() < .06){ session.bonus++; session.lucky++; notes.push("🍀 Lucky star! +1"); }
+  if(it.boss) session.bossHits = (session.bossHits||0) + 1;
+  const notes = [], comboEvery = perkOn("combo4") ? 4 : 5;
+  if(it.challenge){
+    session.chSolved++; session.gems++; notes.push("✦ Gem!");
+    state.chTotal = (state.chTotal||0) + 1;   // counted across nights: at most 2 challenges come in one night
+    if(perkOn("gem") && state.chTotal % 3 === 0){ session.gems++; notes.push("✦✦ Bonus gem!"); }
+  }
+  if(struggled){ const c = 1 + perkN("comeback"); session.bonus += c; session.comebacks++; notes.push(`💪 Comeback! +${c}`); }
+  if(session.combo%comboEvery===0){ session.bonus++; session.crit = true; session.crits = (session.crits||0) + 1; notes.push(`🔥 ${session.combo} in a row! +1`); }
+  if(Math.random() < .06 + .03*perkN("luck")){ session.bonus++; session.lucky++; session.crit = true; notes.push("🍀 Lucky star! +1"); }
+  if(session.fire > 0){ session.fire--; session.bonus++; notes.push("🐲 Happy fire! +1"); }
   if(notes.length){ session.flash = notes[0]; sfx(it.challenge ? "gem" : "combo"); }
 }
 const cakesLeft = () => state.inventory.honeycake - (session ? session.cakes : 0);
 function cakeStar(){ addStar(); session.flash = "🍯 Yum! +1"; sfx("chime"); }
-function requeue(it){ if(!it.challenge && curRound().id!=="warm") curRound().retry.push(Object.assign({}, it, {retry:true, phase:null, judged:true, cakeLive:false})); }
+function requeue(it){ if(!it.challenge && curRound().id!=="warm" && curRound().id!=="boss") curRound().retry.push(Object.assign({}, it, {retry:true, phase:null, judged:true, cakeLive:false})); }
 function next(){
   const r = curRound();
   session.ii++;
@@ -82,7 +88,7 @@ function next(){
   if(session.ii < r.items.length){ enterCard(); return; }
   if(r.id==="vocab") session.vocabDone = true;
   session.perfectNow = (r.scored||0)>=4 && !r.missed;
-  if(session.perfectNow){ session.bonus += 1; session.perfect.push(r.id); }
+  if(session.perfectNow){ session.bonus += 1 + perkN("perfect"); session.perfect.push(r.id); }
   session.ri++; session.ii = 0;
   if(session.ri < session.rounds.length){ view = "intro"; render(); if(session.perfectNow) sfx("gem"); return; }
   finish();
@@ -144,31 +150,51 @@ function finish(){
     rec.n++; rec.last = Date.now(); rec.best = Math.max(rec.best, sc.r2 ? sc.r2.wcpm : sc.r1.wcpm);
     state.lastScrollKind = sc.kind;
     const comp = sc.qn ? sc.qok/sc.qn : 1;
-    if(sc.r1.acc >= .97 && comp >= .75){
-      state.scrollUp = (state.scrollUp||0) + 1;
-      if(state.scrollUp >= 2 && state.scrollLevel < 3){ state.scrollLevel++; state.scrollUp = 0; state.growLog.push({d:todayStr(), msg:`Story Scrolls moved up to level ${state.scrollLevel} (${Math.round(sc.r1.acc*100)}% accurate, ${Math.round(comp*100)}% of questions right).`}); }
+    /* Nov 2026, from her data: at level 3 she read every word right, but her cold first reads slowed to 25 and then
+       12 words a minute (her rereads stayed at 52–61). So moving up now also needs a smooth first read
+       (SCROLL_UP_WCPM), and two very slow first reads in a row (under SCROLL_SLOW_WCPM) step her back a level. */
+    const timed = sc.r1.timed, w = sc.r1.wcpm;
+    if(sc.r1.acc >= .97 && comp >= .75 && timed && w >= SCROLL_UP_WCPM){
+      state.scrollUp = (state.scrollUp||0) + 1; state.scrollSlow = 0;
+      if(state.scrollUp >= 2 && state.scrollLevel < scrollMax()){ state.scrollLevel++; state.scrollUp = 0; state.growLog.push({d:todayStr(), msg:`Story Scrolls moved up to level ${state.scrollLevel} (${Math.round(sc.r1.acc*100)}% accurate at ${w} words a minute, ${Math.round(comp*100)}% of questions right).`}); }
     } else {
       state.scrollUp = 0;
-      if(sc.r1.acc < .9 && state.scrollLevel > 1){ state.scrollLevel--; state.growLog.push({d:todayStr(), msg:`Story Scrolls moved back to level ${state.scrollLevel} to keep reading smooth (${Math.round(sc.r1.acc*100)}% accurate).`}); }
+      state.scrollSlow = timed && w < SCROLL_SLOW_WCPM ? (state.scrollSlow||0) + 1 : 0;
+      if(sc.r1.acc < .9 && state.scrollLevel > 1){ state.scrollLevel--; state.scrollSlow = 0; state.growLog.push({d:todayStr(), msg:`Story Scrolls moved back to level ${state.scrollLevel} to keep reading smooth (${Math.round(sc.r1.acc*100)}% accurate).`}); }
+      else if(state.scrollSlow >= 2 && state.scrollLevel > 1){ state.scrollLevel--; state.scrollSlow = 0; state.growLog.push({d:todayStr(), msg:`Story Scrolls moved back to level ${state.scrollLevel} so first reads can be smoother (two first reads under ${SCROLL_SLOW_WCPM} words a minute).`}); }
     }
   }
   if(state.sessions.length>300) state.sessions = state.sessions.slice(-300);
-  const res = {stars:session.stars, bonus:session.bonus, gems:session.gems, right:session.right, total:session.total, newBest, stop, finale,
+  state.recentQ = state.recentQ.concat(session.fps||[]).slice(-240);
+  const q = session.q!==undefined ? session.q : questIdx();
+  const res = {stars:session.stars, bonus:session.bonus, gems:session.gems, right:session.right, total:session.total, newBest, stop, finale, q,
     questNum:state.questNum, night:state.steps, bestCombo:session.bestCombo, rescued:session.rescued, chSolved:session.chSolved,
-    flawless:session.firstN>=5 && session.firstOk===session.firstN && !session.rescued,
-    phase:"win", chapter:!!S.chapters, chest:null, chestOpen:false, forged:[], prk:null, grow:[], streakGem:0};
-  let gems = session.gems;
-  if(S.powerups){  // treasure chest, plus a bonus gem every third night in a row
-    const roll = Math.random();
-    res.chest = roll<.5 ? {honey:1} : roll<.65 ? {honey:2} : roll<.92 ? {gem:1} : {gem:1, honey:1};
-    state.inventory.honeycake = Math.min(HONEY_MAX, state.inventory.honeycake + (res.chest.honey||0));
+    flawless:session.firstN>=5 && session.firstOk===session.firstN && !session.rescued, boss:!!session.boss, bossHits:session.bossHits||0,
+    phase:"win", chapter:!!S.chapters, chest:null, chestOpen:false, forged:[], drops:[], prk:null, hero:null, grow:[], streakGem:0, bounties:[], dug:session.dug};
+  let gems = session.gems, honey = session.dug==="cake" ? 1 : 0;
+  if(S.powerups){  // treasure chest (wood, silver, gold or crystal), plus a bonus gem every third night in a row
+    const roll = Math.random(), lucky = perkOn("chest");
+    const tier = session.boss ? "crystal" : roll < (lucky ? .03 : .02) ? "crystal" : roll < (lucky ? .25 : .15) ? "gold" : roll < (lucky ? .65 : .45) ? "silver" : "wood";
+    res.chest = {tier, ...({wood:{honey:1}, silver:{gem:1}, gold:Math.random()<.5 ? {gem:2} : {gem:1, honey:1}, crystal:{gem:2, honey:1}})[tier]};
+    if(tier==="wood" && Math.random() < .3) res.chest.honey = 2;
+    honey += res.chest.honey||0;
     gems += res.chest.gem||0;
     const streak = streakNights();
     if(firstToday && streak>=3 && streak%3===0){ res.streakGem = streak; gems++; }
+    // bosses on the Deepfire Jewel quest drop legendary gear; any boss without a drop pays 2 bonus gems instead
+    if(session.boss && q===1) [BOSS_DROPS[stop], BOSS_DROPS2[stop]].filter(Boolean).forEach(id => {
+      const g = gearById(id); if(g && !state.gear.includes(id)){ state.gear.push(id); wear(g, true); res.drops.push(g); }
+    });
+    if(session.boss && !res.drops.length){ gems += 2; res.bossGems = 2; }
   }
+  state.inventory.honeycake = Math.min(HONEY_MAX + 3*perkN("cake"), state.inventory.honeycake + honey);
+  res.bounties = bountyCheck(session, res);
+  res.bounties.forEach(b => { gems += b.reward; });
   state.gems += gems;
-  let ng; while((ng = nextGear()) && state.gems >= ng.cost){ state.gems -= ng.cost; state.gear.push(ng.g.id); res.forged.push(ng.g); }
-  if(joined("prickles")){ const from = prkLevel(); state.prickles.xp += score + 3*session.chSolved; res.prk = {from, to:prkLevel()}; }
+  if(joined("prickles")){ const from = prkLevel(); state.prickles.xp += Math.round((score + 3*session.chSolved) * (1 + .15*perkN("xp"))); res.prk = {from, to:prkLevel()}; }
+  { const from = heroLevel(); state.heroXp = (state.heroXp||0) + score; res.hero = {from, to:heroLevel(), rankFrom:heroRank(from), rankTo:heroRank()}; }
+  if(session.boss) state.bossWins = (state.bossWins||0) + 1;
+  res.canForge = !!nextGear() && state.gems >= nextGear().cost;
   res.grow = growCheck();
   if(finale){ state.questStart = state.steps; state.questNum++; }
   FINISH_HOOKS.forEach(f => f(session, state.sessions[state.sessions.length-1]));
@@ -194,7 +220,7 @@ app.addEventListener("click", e => {
   else if(a==="satchel") showSatchel();
   else if(a==="sayintro") speak(stopIntro(session.stop));
   else if(a==="fight"){ view = "intro"; render(); stopAudio(); loadPack(4); }
-  else if(a==="go"){ speak(session.perfectNow ? [LINES.perfect, ROUNDS[curRound().id].say] : ROUNDS[curRound().id].say); session.perfectNow = false; enterCard(true); }
+  else if(a==="go"){ const say = roundSay(curRound().id); if(curRound().id==="boss") sfx("challenge"); speak(session.perfectNow ? [vary("perfect"), say] : say); session.perfectNow = false; enterCard(true); }
   else if(a==="endnext") endNext();
   else if(a==="pstart"){ const it = curItem(); it.phase = "reading"; it.t0 = Date.now(); stopAudio(); render(); }
   else if(a==="pdone"){ const it = curItem(); it.t1 = Date.now(); it.phase = "done"; stopTimer(); render(); }
@@ -217,12 +243,13 @@ app.addEventListener("click", e => {
   else if(a==="slow"){ const w = slowWordOf(curItem()); if(w) speak(V("s", w)); }
   else if(a==="gttip") dialog(`<div style="font-size:64px">🐊</div><div style="font-size:18px">The alligator's mouth always opens toward the <b>bigger</b> number. He's hungry!<br><br><b>9 &gt; 4</b> means 9 is greater than 4.<br><b>4 &lt; 9</b> means 4 is less than 9.</div>`, [{label:"Got it", cls:"primary"}]);
   else if(a==="chq"){
-    const res = view==="end" ? lastResult : null, i = view==="end" ? lastResult.stop : chapterView, Q = chapterQ(i, res); if(!Q || Q.picked!==null && Q.opts[Q.picked].ok) return;
+    const res = view==="end" ? lastResult : null, i = view==="end" ? lastResult.stop : chapterView, Q = chapterQ(i, res, res ? res.q : chapterBook); if(!Q || Q.picked!==null && Q.opts[Q.picked].ok) return;
     const j = +b.dataset.i, first = !Q.tried; Q.tried = true; Q.picked = j;
     if(first && res){
-      stat("l:"+i, Q.opts[j].ok ? "right" : "miss");
+      stat(Q.key, Q.opts[j].ok ? "right" : "miss");
       const last = state.sessions[state.sessions.length-1];
       if(last){ last.dom = last.dom || {}; const t = last.dom.comp || (last.dom.comp = [0, 0]); t[1]++; if(Q.opts[j].ok) t[0]++; }
+      if(Q.opts[j].ok) state.bounties.active.forEach(bt => { if(bt.kind==="domain" && bt.dom==="comp") bt.prog = Math.min(bt.target, bt.prog + 1); });   // counts toward a "story questions" bounty (paid out at the next night's end)
       save();
     }
     render(); if(Q.opts[j].ok) sfx("chime");
@@ -230,10 +257,10 @@ app.addEventListener("click", e => {
   else if(a==="openchest"){
     const res = lastResult; if(res.chestOpen) return;
     res.chestOpen = true; render(); sfx("chest");
-    if(res.forged.length || (res.prk && res.prk.to>res.prk.from)) confetti();
+    if(res.drops.length || res.bounties.length || (res.hero && res.hero.to>res.hero.from) || (res.prk && res.prk.to>res.prk.from)) confetti();
     setTimeout(() => speak(chestSpeech(res)), 500);
   }
-  else if(a==="saychapter") speak(view==="end" ? chapterLines(lastResult.stop, lastResult) : chapterLines(chapterView));
+  else if(a==="saychapter") speak(view==="end" ? chapterLines(lastResult.stop, lastResult) : chapterLines(chapterView, null, chapterBook));
   else if(a==="story") showStoryList();
   else if(a==="rescue"){
     const it = curItem(); if(!openItem(it) || session.rescues<=0) return;
@@ -254,9 +281,9 @@ app.addEventListener("click", e => {
   else if(a==="cake"){
     const it = curItem(); if(!cakeReady(it)) return;
     session.cakes++; it.cakeUsed = true; it.cakeLive = true; sfx("chime");
-    if(it.type==="read"){ it.phase = null; const r = curRound(), k = r.retry.findIndex(x => x.key===it.key); if(k>=0) r.retry.splice(k, 1); render(); speak(LINES.cake); }
-    else if(it.type==="choice"){ render(); speak(it.noHear ? LINES.cake : [LINES.cake].concat(it.say)); }
-    else { it.cakeAt = it.mistakes; render(); speak([LINES.cake, it.word]); }
+    if(it.type==="read"){ it.phase = null; const r = curRound(), k = r.retry.findIndex(x => x.key===it.key); if(k>=0) r.retry.splice(k, 1); render(); speak(vary("cake")); }
+    else if(it.type==="choice"){ render(); speak(it.noHear ? vary("cake") : [vary("cake")].concat(it.say)); }
+    else { it.cakeAt = it.mistakes; render(); speak([vary("cake"), it.word]); }
   }
   else if(a==="quit"){
     if(view==="story"){ stopAudio(); session = null; clearBattle(); view = "home"; render(); return; }
@@ -320,7 +347,7 @@ app.addEventListener("click", e => {
     }
   }
   else if(a==="sayv"){ const v = curItem().v; speak(`${v[0]}. ${v[1]} ${v[2]}`); }
-  else if(a==="use"){ if(b.dataset.o==="1") addStar(); next(); }
+  else if(a==="use"){ if(b.dataset.o==="1"){ addStar(); session.usedWord = (session.usedWord||0) + 1; } next(); }
   else if(a==="tab"){ parentTab = b.dataset.v; render(); }
   else if(a==="len"){ state.settings.length = b.dataset.v; save(); render(); }
   else if(a==="math"){ state.settings.mathMax = +b.dataset.v; save(); render(); }

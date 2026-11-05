@@ -1,12 +1,17 @@
 /* ---------------- story scrolls: picking, items, scoring ---------------- */
 function pickPassage(){
   const lvl = state.scrollLevel || 2, seen = state.scrolls || {};
-  let pool = PASSAGES.filter(p => p.lvl===lvl);
+  const at = l => PASSAGES.filter(p => p.lvl===l && scrollOpen(p));   // mine scrolls unlock with the story (SCROLL_GATE)
+  let pool = at(lvl); if(!pool.length && lvl > 1) pool = at(lvl-1);
   const wantKind = state.lastScrollKind==="story" ? "info" : "story";
-  const fresh = pool.filter(p => !seen[p.id]);
+  let fresh = pool.filter(p => !seen[p.id]);
+  // on the Deepfire Jewel quest, the mine stories come first while there are unread ones
+  if(questIdx()===1 && fresh.some(p => MINE_SCROLLS.has(p.id))) fresh = fresh.filter(p => MINE_SCROLLS.has(p.id));
+  // her level is used up: an unread scroll from the level below beats a reread (a reread is no longer a cold read)
+  if(!fresh.length && lvl > 1){ const below = at(lvl-1).filter(p => !seen[p.id]); if(below.length) fresh = below; else pool = pool.concat(at(lvl-1)); }
   const byKind = (arr) => arr.filter(p => p.kind===wantKind).length ? arr.filter(p => p.kind===wantKind) : arr;
   if(fresh.length) return pick(byKind(fresh));
-  return byKind(pool).slice().sort((a, b) => (seen[a.id].last||0) - (seen[b.id].last||0))[0];
+  return pool.slice().sort((a, b) => ((seen[a.id]||{}).last||0) - ((seen[b.id]||{}).last||0))[0];   // least recently read, any kind
 }
 function passageQuestions(p, n){
   return p.q.slice(0, n).map((x, i) => {
@@ -26,16 +31,20 @@ function passageHTML(p, it){
       const i = wi++, cls = (bold ? " pbold" : "") + (it && it.err && it.err.has(i) ? " err" : "");
       return it && it.type==="passage" ? `<span class="pw${cls}" data-a="pw" data-i="${i}">${esc(clean)}</span>` : `<span class="${cls.trim()}">${esc(clean)}</span>`;
     });
-    return `<span class="ps" data-s="${si++}">${toks.join(" ")}</span>`;
+    const k = si++, gcls = guide ? (k===gi ? " cur" : k < gi ? " past" : "") : "";
+    return `<span class="ps${gcls}" data-s="${k}">${toks.join(" ")}</span>`;
   };
-  const nw = wordsOf(p).length, fs = nw <= 45 ? 24 : nw <= 65 ? 21 : 19;
+  /* Nov 2026: bigger type (she was losing her place), one sentence per line. */
+  const nw = wordsOf(p).length, fs = nw <= 45 ? 32 : nw <= 65 ? 29 : 27;
+  const guide = it && it.type==="passage" && state.settings.guide && it.phase!=="done", gi = (it && it.gi) || 0;
+  const cls = `passage lines${guide ? " guided" : ""}${it && it.type==="listen" && state.settings.guide ? " follow" : ""}`;
   if(p.kind==="info"){
-    return `<div class="passage info" style="font-size:${fs}px"><h3 class="ptitle">${esc(p.title)}</h3>
+    return `<div class="${cls} info" style="font-size:${fs}px"><h3 class="ptitle">${esc(p.title)}</h3>
       ${p.sections.map(sec => `<h4>${esc(sec.h)}</h4><p>${sec.s.map(sentence).join(" ")}</p>`).join("")}
       <div class="pcap"><span>${p.cap[0]}</span><i>${esc(p.cap[1])}</i></div>
       <div class="gloss"><b>Word box</b> · <b>${esc(p.gloss[0])}</b>: ${esc(p.gloss[1])}</div></div>`;
   }
-  return `<div class="passage" style="font-size:${fs}px"><h3 class="ptitle">${p.e} ${esc(p.title)}</h3><p>${p.s.map(sentence).join(" ")}</p></div>`;
+  return `<div class="${cls}" style="font-size:${fs}px"><h3 class="ptitle">${p.e} ${esc(p.title)}</h3><p>${p.s.map(sentence).join(" ")}</p></div>`;
 }
 function passageResult(it){
   const n = wordsOf(it.p).length, e = it.err.size, secs = Math.max(1, ((it.t1||Date.now()) - it.t0)/1000);

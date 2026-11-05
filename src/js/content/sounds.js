@@ -41,5 +41,5 @@ const soundPrompt = s => ({
   first:`Which one starts with the same sound as ${s.w}?`, last:`Which one ends with the same sound as ${s.w}?`,
   mid:`Which one has the same middle sound as ${s.w}?`, count:`How many sounds do you hear in ${s.w}?`,
   del1:`Say ${s.w} without its first sound. What word is left?`, dellast:`Say ${s.w} without its last sound. What word is left?`,
-  swap:`Change the first sound in ${s.w} to the first sound in ${s.x}. What is the new word?`})[s.k];
+  swap:`Change the first sound in ${s.w} to the first sound in ${s.x}. What is the new word?`})[s.k] || SOUND_PROMPT2[s.k](s);
 

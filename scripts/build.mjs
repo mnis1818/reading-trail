@@ -9,7 +9,7 @@ const DIST = path.resolve('dist');
 fs.rmSync(DIST, { recursive: true, force: true }); fs.mkdirSync(DIST);
 const order = JSON.parse(fs.readFileSync('src/js/order.json', 'utf8'));
 const js = order.map(f => fs.readFileSync(path.join('src/js', f), 'utf8')).join('');
-const css = ['src/styles.css', 'src/pwa.css', 'src/features.css'].map(f => fs.readFileSync(f, 'utf8')).join('\n');
+const css = ['src/styles.css', 'src/pwa.css', 'src/features.css', 'src/adventure2.css'].map(f => fs.readFileSync(f, 'utf8')).join('\n');
 const build = crypto.createHash('sha1').update(js + css).digest('hex').slice(0, 10);
 fs.writeFileSync(path.join(DIST, 'app.js'), js);
 fs.writeFileSync(path.join(DIST, 'styles.css'), css);

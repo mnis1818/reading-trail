@@ -4,10 +4,12 @@ const LS_KEY = "reading-trail-v1";
    sessions[] entries gain dom {domain:[ok,n]}, wcpm, acc.
    v3 (Oct 2026) added: settings.challenges/powerups/adapt/chapters, gems, gear, inventory, prickles, growLog, bestCombo.
    best is now the best night total (stars + bonus stars); before v3 there were no bonus stars, so old values carry over. */
+/* v5 (Nov 2026) added: settings.guide (reading guide on scrolls), equip {slot: gear id}, heroXp, bounties, recentQ
+   (fingerprints of recent generated questions, so they don't repeat), bossWins. Old gear ids stay valid. */
 const DEFAULTS = () => ({
-  v:4, updatedAt:0,
+  v:5, updatedAt:0,
   settings:{name:"", length:"regular", rate:0.85, silly:true, warmup:true, mathMax:10, next:"auto",
-    challenges:true, powerups:true, adapt:true, chapters:true, mathReview:true, minuteCheck:true,
+    challenges:true, powerups:true, adapt:true, chapters:true, mathReview:true, minuteCheck:true, guide:true,
     focus:{comp:true, fluency:true, vocab:true, sounds:true, phonics:false, math:false},
     rounds:{trick:true,match:true,decode:true,bd:true,vocab:true},
     types:{reading:true,stories:true,math:true,words:true,world:true},
@@ -15,7 +17,8 @@ const DEFAULTS = () => ({
     tiers:{1:true,2:true,3:false}, custom:""},
   hero:null, stats:{}, sessions:[], best:0, steps:0, vocabIndex:0, rotation:0, questStart:0, questNum:1,
   gems:0, gear:[], inventory:{honeycake:2}, prickles:{xp:0}, growLog:[], bestCombo:0,
-  scrolls:{}, scrollLevel:2, scrollUp:0, lastScrollKind:null, fluency:[], minuteForce:false
+  scrolls:{}, scrollLevel:2, scrollUp:0, lastScrollKind:null, fluency:[], minuteForce:false,
+  equip:{}, heroXp:0, bounties:{active:[], done:0, seed:0}, recentQ:[], bossWins:0, chTotal:0, scrollSlow:0
 });
 function merge(o){
   const d = DEFAULTS();
@@ -29,6 +32,17 @@ function merge(o){
   s.inventory = Object.assign({}, d.inventory, o.inventory||{});
   s.prickles = Object.assign({}, d.prickles, o.prickles||{});
   s.gear = Array.isArray(o.gear) ? o.gear : []; s.growLog = Array.isArray(o.growLog) ? o.growLog : [];
+  s.equip = o.equip && typeof o.equip==="object" ? Object.assign({}, o.equip) : {};
+  s.bounties = Object.assign({}, d.bounties, o.bounties||{}); if(!Array.isArray(s.bounties.active)) s.bounties.active = [];
+  s.recentQ = Array.isArray(o.recentQ) ? o.recentQ.slice(-240) : [];
+  /* v5: hero XP starts from the stars she has already earned, so her rank reflects the work she's done. */
+  if(o.heroXp===undefined) s.heroXp = s.sessions.reduce((n, x) => n + (x.stars||0), 0);
+  /* v5: Sir Prickles was capped at level 10 (450 XP) but kept collecting XP. Start him just past 450, so levels
+     11–30 each get their own celebration instead of jumping several at once on the first night. */
+  if((o.v||0) < 5 && s.prickles.xp > 450) s.prickles.xp = 450 + Math.min(s.prickles.xp - 450, 60);
+  /* v5: questNum used to count Potato Quest runs (2 = replaying the potato road). Now 2 means the Deepfire Jewel, so
+     a v4 save that finished the Potato Quest starts the Jewel at stop 1 instead of part-way through it. */
+  if((o.v||0) < 5 && (o.questNum||1) > 1){ s.questNum = 2; s.questStart = s.steps; }
   s.v = Math.max(d.v, o.v||0);
   return s;
 }

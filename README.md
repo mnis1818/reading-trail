@@ -4,6 +4,29 @@ A nightly reading and math quest for a first grader, as an installable, offline 
 claude.ai artifact (`../reading-quest`), split into source files, plus a one-minute fluency check, backup, and
 sync between devices. Read `HANDOVER.md` first if you're a Claude session picking this up.
 
+## What's in it (Nov 2026)
+
+- Two adventures: **The Potato Quest**, then **The Deepfire Jewel**. The second goes down into a mine to beat the
+  Monster of Death, with 30 new stops, 30 chapters and new friends.
+- Five kinds of nights:
+  - Reading Spells;
+  - Story Scrolls, with big text and a line-by-line reading guide;
+  - Number Runes;
+  - Word Magic;
+  - Wizard's Lessons, which become Mine Lore in Adventure 2.
+- Rewards:
+  - stars, gems and honey cakes;
+  - Gimble's forge, where she chooses gear and every piece has a small power;
+  - hero ranks;
+  - Sir Prickles to level 30;
+  - boss phases and treasure chests in four tiers;
+  - a quest board of bounties aimed at her weakest skill;
+  - a Monster Book.
+- Less repetition: new items come first, and recent right answers rest. Nothing repeats within a night, and math
+  problems from recent nights are re-rolled.
+
+See `HANDOVER.md` for the details.
+
 ## Run it locally
 
 ```

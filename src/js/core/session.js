@@ -9,7 +9,10 @@ function numOpts(ans, lo=0, hi=120){
 }
 function shapeSVG(k){ return `<svg viewBox="0 0 100 100" class="shape" aria-label="${k}">${SHAPES[k].svg}</svg>`; }
 
-function mathItem(kind){
+/* Every math question goes through freshItem, so the same problem doesn't repeat tonight or in recent nights. */
+function mathItem(kind){ return freshItem(() => mathItemRaw(kind)); }
+function mathItemRaw(kind){
+  const v3 = mathItem3(kind); if(v3) return v3;
   const v2 = mathItem2(kind); if(v2) return v2;
   const M = state.settings.mathMax || 10;
   if(kind==="add20" || kind==="sub20" || kind==="addtens" || kind==="subtens"){  // challenge sums, one step past her level
@@ -114,6 +117,7 @@ function vocabQ(v, review){
 }
 
 function buildSession(type){
+  BUILD.used.clear(); BUILD.fp.clear();
   const S = state.settings, short = S.length==="short";
   const rounds = [], push = (id, items) => { if(items && items.length) rounds.push({id, items, retry:[], retryAdded:false}); };
   const warm = () => { if(S.warmup) push("warm", readItems(pickWeighted(trickPool(), short?3:4, w=>"t:"+w), "t:")); };
@@ -153,16 +157,18 @@ function buildSession(type){
     warm();
     const pk = (kinds, n) => pickWeighted(kinds, n, k=>"k:"+k).map(mathItem);
     push("facts", Array.from({length: short?3:5}, (_, i) => mathItem(i%3===2 ? "make10" : i%2 ? "sub" : "add")));
-    push("nbt", pk(["placevalue","symbols","plus10","add2d","count120","tens","compare","next","flip"], short?2:4));
-    push("oa", pk(["missing","truefalse","threeadd","make10"], short?2:3));
-    push("md", pk(["clock","clockpick","length","measure","graph"], short?2:3));
-    push("geo", pk(["shape","fraction"], short?1:2));
-    push("story", pk(["story","morestory","changestory"], short?1:2));
+    push("nbt", pk(["placevalue","symbols","plus10","add2d","count120","tens","compare","next","flip","between","expanded"], short?2:4));
+    push("oa", pk(["missing","truefalse","threeadd","make10","doubles","family"], short?2:3));
+    push("md", pk(["clock","clockpick","length","measure","graph","tally","timeword"], short?2:3));
+    push("geo", pk(["shape","fraction","solid"], short?1:2));
+    push("story", pk(["story","morestory","changestory","fewer"], short?1:2));
   }
   if(type==="world"){
     warm();
     const items = [];
-    pickWeighted(WORLD, short?3:4, w=>"e:"+w.id).forEach(w => {
+    // Adventure 2: Mine Lore lessons first while some are still new
+    const lore = WORLD.filter(w => MINE_LORE.has(w.id)), wpool = questIdx()===1 && lore.filter(w => !state.stats["e:"+w.id]).length >= 4 ? lore : WORLD;
+    pickWeighted(wpool, short?3:4, w=>"e:"+w.id).forEach(w => {
       const opts = shuffle(w.o.map((o,j) => ({html:`<span class="oe">${o[0]}</span> ${esc(o[1])}`, correct:j===0, t:o[1]})));
       items.push({type:"fact", w}, {type:"choice", key:"e:"+w.id, text:true, say:[w.q, ...opts.map(o=>o.t)], fallback:w.q,
         display:`<div class="lessonq">${esc(w.q)}</div>`, options:opts});
@@ -181,11 +187,36 @@ function buildSession(type){
   }
   if(type!=="math" && S.mathReview) push("rune", pickWeighted(MATH_REVIEW, 2, k=>"k:"+k).map(mathItem));
   if(S.challenges) addChallenges(type, rounds, short ? 1 : 2);
+  const boss = isBossStop(stopIdx());
+  if(boss) push("boss", bossItems(type));
   const maxHp = rounds.reduce((n, r) => n + r.items.filter(it => it.type!=="fact" && it.type!=="vocabLearn" && it.type!=="listen").length, 0);
   const perks = powersOn() ? prkPerks() : {rescue:0, sniff:0, shield:0};
-  return {type, rounds, ri:0, ii:0, stars:0, right:0, total:0, vocabDone:false, hp:maxHp, maxHp, stop:stopIdx(),
+  const P = state.settings.powerups;
+  return {type, rounds, ri:0, ii:0, stars:0, right:0, total:0, vocabDone:false, hp:maxHp, maxHp, stop:stopIdx(), q:questIdx(), boss,
     bonus:0, gems:0, combo:0, bestCombo:0, firstN:0, firstOk:0, chTried:0, chSolved:0, perfect:[], comebacks:0, lucky:0,
-    rescues:perks.rescue, sniffs:perks.sniff, shields:perks.shield, rescued:0, sniffed:0, shielded:0, cakes:0, flash:null, dom:{}, scroll:null};
+    rescues:perks.rescue, sniffs:perks.sniff, shields:perks.shield, rescued:0, sniffed:0, shielded:0, cakes:0, flash:null, dom:{}, scroll:null,
+    ember: P && joined("ember") ? 1 : 0, fire:0, embered:0, dig: P && joined("gimble") ? 1 : 0, dug:null, crits:0, bossHits:0,
+    fps:[...BUILD.fp]};
+}
+/* Boss nights (every 5th stop): a final three-card "boss phase" mixing tonight's skills with review. */
+const isBossStop = i => i % 5 === 4;
+function bossItems(type){
+  const out = [], tw = pickWeighted(trickPool(), 1, w=>"t:"+w)[0];
+  const mk = {
+    trick: () => tw && readItems([tw], "t:")[0],
+    decode: () => { const {real} = enabledWords(); const x = pickWeighted(real, 1, x=>"d:"+parseWord(x).text)[0]; if(!x) return null; const p = parseWord(x); return {type:"read", key:"d:"+p.text, text:p.text, parsed:p}; },
+    math: () => mathItem(pickWeighted(MATH_REVIEW, 1, k=>"k:"+k)[0]),
+    sound: () => soundItem(pickWeighted(SOUNDS, 1, x=>`pa:${x.k}:${x.w}`)[0]),
+    wiz: () => { const [z, i] = pickWeighted(WIZ.map((z, i) => [z, i]), 1, ([z, i])=>`vw:${z.k}:${i}`)[0]; return wizItem(z, i); },
+    bd: () => bdItem(pickWeighted(BD_WORDS, 1, w=>"b:"+w)[0], Math.random() < .4),
+    // review only: a lesson she has already been taught (the boss card shows no fact)
+    world: () => { const taught = WORLD.filter(w => state.stats["e:"+w.id]); if(!taught.length) return mk.trick();
+      const w = pickWeighted(taught, 1, w=>"e:"+w.id)[0], opts = shuffle(w.o.map((o,j) => ({html:`<span class="oe">${o[0]}</span> ${esc(o[1])}`, correct:j===0, t:o[1]})));
+      return {type:"choice", key:"e:"+w.id, text:true, say:[w.q, ...opts.map(o=>o.t)], fallback:w.q, display:`<div class="factemoji" style="font-size:52px">${w.e}</div><div class="lessonq">${esc(w.q)}</div>`, options:opts}; }
+  };
+  const plan = {reading:["decode","math","wiz"], stories:["trick","sound","math"], math:["math","math","trick"], words:["sound","bd","math"], world:["world","decode","math"]}[type] || ["trick","math","wiz"];
+  plan.forEach(k => { const it = mk[k](); if(it){ it.boss = true; out.push(it); } });
+  return out;
 }
 /* b or d: fill the blank from b d p q h (b and d never side by side), or judge a whole word that may have b/d swapped. */
 function bdItem(w, spot){
