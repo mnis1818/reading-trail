@@ -28,16 +28,19 @@ function passageHTML(p, it){
     const toks = s.split(/\s+/).map(tok => {
       const bold = tok.includes("*"), clean = tok.replace(/\*/g, "");
       if(!/[A-Za-z0-9]/.test(clean)) return esc(clean);
-      const i = wi++, cls = (bold ? " pbold" : "") + (it && it.err && it.err.has(i) ? " err" : "");
+      const i = wi++, cls = (bold ? " pbold" : "") + (it && it.err && it.err.has(i) ? " err" : "") + (clicker ? (i===wp ? " cur" : i < wp ? " rd" : "") : "");
+      if(clicker && i===wp) litS = si;
       return it && it.type==="passage" ? `<span class="pw${cls}" data-a="pw" data-i="${i}">${esc(clean)}</span>` : `<span class="${cls.trim()}">${esc(clean)}</span>`;
     });
-    const k = si++, gcls = guide ? (k===gi ? " cur" : k < gi ? " past" : "") : "";
+    const k = si++, gcls = guide ? (k===gi ? " cur" : k < gi ? " past" : "") : litS===k ? " lit" : "";
     return `<span class="ps${gcls}" data-s="${k}">${toks.join(" ")}</span>`;
   };
-  /* Nov 2026: bigger type (she was losing her place), one sentence per line. */
-  const nw = wordsOf(p).length, fs = nw <= 45 ? 32 : nw <= 65 ? 29 : 27;
-  const guide = it && it.type==="passage" && state.settings.guide && it.phase!=="done", gi = (it && it.gi) || 0;
-  const cls = `passage lines${guide ? " guided" : ""}${it && it.type==="listen" && state.settings.guide ? " follow" : ""}`;
+  /* Nov 2026: bigger type (she was losing her place), one sentence per line.
+     Dec 2026: the word clicker (pointerMode "word") lights the word she's on; ▶ moves it on one word at a time. */
+  const nw = wordsOf(p).length, fs = nw <= 45 ? 32 : nw <= 65 ? 29 : 27, mode = pointerMode(), live = it && it.type==="passage" && it.phase!=="done";
+  const guide = live && mode==="line", gi = (it && it.gi) || 0, clicker = live && mode==="word", wp = (it && it.wi) || 0;
+  let litS = -1;
+  const cls = `passage lines${guide ? " guided" : ""}${clicker ? " clicking" : ""}${it && it.type==="listen" && mode!=="off" ? " follow" : ""}`;
   if(p.kind==="info"){
     return `<div class="${cls} info" style="font-size:${fs}px"><h3 class="ptitle">${esc(p.title)}</h3>
       ${p.sections.map(sec => `<h4>${esc(sec.h)}</h4><p>${sec.s.map(sentence).join(" ")}</p>`).join("")}

@@ -1,8 +1,13 @@
 /* ---------------- flow ---------------- */
-function startSession(){
+/* type is her choice from the "choose" screen; without one, the choice screen opens (unless a grown-up set the next
+   night, or turned choosing off, in which case the rotation decides). */
+function startSession(type){
   if(!state.hero){ afterHero = "start"; view = "hero"; render(); speak(HERO_PROMPT); return; }
+  if(!type && chooseOn()){ view = "choose"; render(); speak([LINES.choose, LINES.choosePick]); return; }
   clearBattle(); useQuest();
-  session = buildSession(nextType());
+  const pickGem = !!type && type===suggestType();
+  session = buildSession(type || nextType());
+  session.pickGem = pickGem;
   ({math:[2], words:[2,7], world:[2], stories:[5,2]}[session.type] || [2]).forEach(loadPack);  // tonight's packs, while the story plays
   if(!session.rounds.length){ dialog(`<h3>Nothing to practice</h3><div class="muted">Turn on some rounds in Grown-ups → Settings.</div>`, [{label:"OK"}]); session = null; return; }
   view = "story"; render(); speak(stopIntro(session.stop));
@@ -81,6 +86,8 @@ function judge(it, outcome){
 const cakesLeft = () => state.inventory.honeycake - (session ? session.cakes : 0);
 function cakeStar(){ addStar(); session.flash = "🍯 Yum! +1"; sfx("chime"); }
 function requeue(it){ if(!it.challenge && curRound().id!=="warm" && curRound().id!=="boss") curRound().retry.push(Object.assign({}, it, {retry:true, phase:null, judged:true, cakeLive:false})); }
+/* A delayed advance only happens if that card is still the one on screen (no timer can ever skip a card). */
+function nextLater(it, ms){ setTimeout(() => { if(curItemSafe()===it && view==="card") next(); }, ms); }
 function next(){
   const r = curRound();
   session.ii++;
@@ -171,7 +178,8 @@ function finish(){
     questNum:state.questNum, night:state.steps, bestCombo:session.bestCombo, rescued:session.rescued, chSolved:session.chSolved,
     flawless:session.firstN>=5 && session.firstOk===session.firstN && !session.rescued, boss:!!session.boss, bossHits:session.bossHits||0,
     phase:"win", chapter:!!S.chapters, chest:null, chestOpen:false, forged:[], drops:[], prk:null, hero:null, grow:[], streakGem:0, bounties:[], dug:session.dug};
-  let gems = session.gems, honey = session.dug==="cake" ? 1 : 0;
+  let gems = session.gems + (session.pickGem ? 1 : 0), honey = session.dug==="cake" ? 1 : 0;
+  res.pickGem = !!session.pickGem;   // she chose Bramblewick's pick tonight
   if(S.powerups){  // treasure chest (wood, silver, gold or crystal), plus a bonus gem every third night in a row
     const roll = Math.random(), lucky = perkOn("chest");
     const tier = session.boss ? "crystal" : roll < (lucky ? .03 : .02) ? "crystal" : roll < (lucky ? .25 : .15) ? "gold" : roll < (lucky ? .65 : .45) ? "silver" : "wood";
@@ -269,12 +277,13 @@ app.addEventListener("click", e => {
     it.rescuing = true; it.done = true;
     session.hp = Math.max(0, session.hp-1); session.hit = true; session.flash = "🦔 Hiyaa!";
     render(); sfx("combo"); speak(V("p", pick(PRK_RESCUE)));
-    setTimeout(next, 2300);
+    nextLater(it, 2300);
   }
   else if(a==="sniff"){
     const it = curItem(); if(!openItem(it) || !canSniff(it) || session.sniffs<=0) return;
     session.sniffs--; session.sniffed++;
     if(it.type==="choice") pick(it.options.filter(o => !o.correct && !o.state)).state = "sniffed";
+    else if(it.type==="board") it.hint = boardHint(it);
     else it.hintPos = it.filled;
     render(); speak(V("p", pick(PRK_SNIFF)));
   }
@@ -283,6 +292,7 @@ app.addEventListener("click", e => {
     session.cakes++; it.cakeUsed = true; it.cakeLive = true; sfx("chime");
     if(it.type==="read"){ it.phase = null; const r = curRound(), k = r.retry.findIndex(x => x.key===it.key); if(k>=0) r.retry.splice(k, 1); render(); speak(vary("cake")); }
     else if(it.type==="choice"){ render(); speak(it.noHear ? vary("cake") : [vary("cake")].concat(it.say)); }
+    else if(it.type==="board"){ render(); speak(vary("cake")); }
     else { it.cakeAt = it.mistakes; render(); speak([vary("cake"), it.word]); }
   }
   else if(a==="quit"){
@@ -319,7 +329,7 @@ app.addEventListener("click", e => {
       o.state = "right"; it.done = true; render();
       if(it.bd) speak(it.word);
       if(it.sentence) speak(it.sentence);
-      setTimeout(next, it.sentence ? 2200 : it.bd ? 1300 : it.challenge ? 1300 : 900);
+      nextLater(it, it.sentence ? 2200 : it.bd ? 1300 : it.challenge ? 1300 : 900);
     } else {
       if(!it.tries) judge(it, "miss");
       it.cakeLive = false;
@@ -337,7 +347,7 @@ app.addEventListener("click", e => {
         it.done = true;
         if(!it.mistakes) judge(it, "right");
         else if(it.cakeLive && it.mistakes===it.cakeAt) cakeStar();
-        render(); speak(it.word); setTimeout(next, 1500);
+        render(); speak(it.word); nextLater(it, 1500);
       } else render();
     } else {
       if(!it.mistakes) judge(it, "miss");

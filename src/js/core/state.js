@@ -10,9 +10,10 @@ const DEFAULTS = () => ({
   v:5, updatedAt:0,
   settings:{name:"", length:"regular", rate:0.85, silly:true, warmup:true, mathMax:10, next:"auto",
     challenges:true, powerups:true, adapt:true, chapters:true, mathReview:true, minuteCheck:true, guide:true,
+    choose:true, pointer:"word", lessons:"big",   // Dec 2026: she picks the night; word-by-word clicker on timed reads; Big Ideas lessons
     focus:{comp:true, fluency:true, vocab:true, sounds:true, phonics:false, math:false},
     rounds:{trick:true,match:true,decode:true,bd:true,vocab:true},
-    types:{reading:true,stories:true,math:true,words:true,world:true},
+    types:{reading:true,stories:true,math:true,words:true,world:true,chess:true},
     groups:{cvc:true,dig:true,blend:true,glued:true,vce:true,team:true,r:true,two:false,end:false,oo:false,ou:false,oi:false,aw:false,y:false,kn:false,tch:false,soft:false},
     tiers:{1:true,2:true,3:false}, custom:""},
   hero:null, stats:{}, sessions:[], best:0, steps:0, vocabIndex:0, rotation:0, questStart:0, questNum:1,

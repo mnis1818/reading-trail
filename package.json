@@ -13,6 +13,7 @@
     "record": "node audio-tools/extract_phrases.mjs && ../reading-quest/.venv/Scripts/python audio-tools/gen_audio.py && node scripts/convert-audio.mjs"
   },
   "devDependencies": {
+    "chess.js": "^1.4.0",
     "playwright": "^1.63.0",
     "workbox-build": "^7.1.0"
   }

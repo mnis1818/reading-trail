@@ -5,6 +5,84 @@ https://claude.ai/artifact/Wgq2FTMC4cUPGqCmJc2yB4). The artifact keeps working a
 progress until the switch-over. Read `../reading-quest/HANDOVER.md` (local only, not in this repo) for the curriculum, audio pipeline, state schema
 and design rules. Everything there still applies here.
 
+## Dec 2026: her choice, a word clicker, Chess Academy, Big Ideas, rotating openers and closers
+
+The parent's requests:
+- She picks the night herself. She avoids the timed Story Scrolls, so nights got stuck.
+- A clicker on timed reads that lights the word she's on.
+- A chess element: puzzles, openings, defenses and theory. She's a solid player for 6.
+- Much harder science and social studies: Einstein and relativity, Marie Curie, and world currencies (she collects coins).
+- Openers and closers that rotate through more than trick words and math.
+
+**Choose your magic** (`core/bookends.js`, view `choose`):
+- "Begin the battle" opens a screen with a card for each enabled kind of night.
+- **Bramblewick's pick** (`suggestType()`) is the kind she has gone longest without; focus areas count 1.5×. Picking it
+  earns +1 gem (`session.pickGem`, shown and spoken at the chest). That way Story Scrolls still come round without being forced.
+- A grown-up's "Next night" setting skips the choice for one night. `settings.choose` (default on) turns choosing off,
+  and the old rotation returns.
+
+**Word clicker** (`core/clicker.js`, `settings.pointer`: "word" default, "line" or "off"):
+- On Story Scrolls and one-minute reads, the current word is boxed, words already read fade, and the sentence is lightly lit.
+- While the timer runs, she taps 👉 Next word (◀ goes back). The light moves without redrawing the card, so the
+  timer, the scroll position and the grown-up's miss marks stay put.
+- When a one-minute read times out, the clicker position becomes the suggested "last word read".
+- `settings.guide` is kept in step for old saves.
+
+**Chess Academy** (new night type `chess`):
+- **Files:**
+  - `content/chess.js` holds the puzzles, opening drills and questions.
+  - `content/chess-solutions.js` is generated.
+  - `core/chessboard.js` holds the board cards.
+  - `vendor/chess.js` is chess.js 1.4.0 (BSD-2), wrapped as a classic script by `scripts/vendor-chess.mjs`.
+  - Pieces use a 6.7 KB subset of Noto Sans Symbols 2 (OFL), `public/fonts/noto-symbols2-chess.woff2`.
+- **Content:**
+  - 28 board puzzles: mate in 1 and in 2, forks, pins, skewers, discovered attacks, defense, promotion, en passant.
+  - 16 opening drills: play the book move of the Italian, Ruy Lopez, Scotch, both Gambits, English, London,
+    Sicilian, French, Caro-Kann, Scandinavian, King's Indian, QGD, Fried Liver, castling, and stopping Scholar's Mate.
+  - 48 questions: openings, tactics, strategy, values, rules, notation, endgames, history.
+- **The verifier: `node scripts/chess-solve.mjs`.** It checks every position with chess.js plus a small alpha-beta
+  search, writes the accepted moves, and fails on broken puzzles. Rerun it after editing chess content.
+  - mate1: any mating move counts.
+  - mate2: forcing first moves only; the computer plays the hardest reply.
+  - win: the best moves, or exactly the intended move with `strict`.
+  - defend: any move that holds.
+- **On the board:** she taps a piece, then a square, with legal-move dots and a last-move highlight. A wrong move
+  shows briefly, then resets. Sniff lights the piece to move; honey cakes and rescue work as usual.
+- **Stats keys** are `ch:p:`, `ch:o:` and `ch:q:`; there's a skill map domain "chess".
+- **A night:** opener → tactics → opening → theory → closer, with mate-in-2 challenges.
+- The voice never reads chess notation (squares like "a4" are unreliable in TTS). Questions with notation have a
+  spoken `sq`, and `sayOpts:false` keeps notation options from being read aloud.
+
+**Big Ideas** (`content/big-ideas.js`, `settings.lessons` "big" by default):
+- 50 harder lessons, pushed into WORLD (`BIG_IDS`):
+  - light and relativity (speed of light, light-years, time dilation, E=mc², the 1919 eclipse, GPS clocks, the 1921 Nobel, black holes, gravitational waves);
+  - Marie Curie (both Nobels, polonium and radium, radioactivity, her notebooks, the "little Curies", Irene);
+  - atoms (structure, elements, H2O, half-life, X-rays);
+  - scientists (Newton, Galileo, Lovelace, Franklin, Darwin, Katherine Johnson);
+  - space;
+  - money (barter, the first paper money, yen coins with holes, the euro, exchange rates, the dong, numismatists,
+    polymer notes, the loonie, peso and krona, watermarks, mints).
+- 10 harder challenge follow-ups.
+- Wizard's Lessons draw Big Ideas first, with one Mine Lore lesson while Adventure 2 still has new ones.
+- `ADV_VOCAB` holds 40 advanced words in context sentences (`vw:adv:`).
+
+**Openers and closers** (`bookendKinds`):
+- Openers rotate night by night through trick words, a Science Spark (a new Big Idea), a chess warm-up, Word Power
+  (advanced words) and math.
+- Closers rotate through math, a chess puzzle, Remember This? (questions on lessons from earlier nights, for
+  retrieval practice), Word Power and trick words.
+- Neither repeats tonight's own subject, and the opener and closer always differ. Reading nights get only a closer.
+- `settings.warmup` and `settings.mathReview` switch them off.
+- Challenge slots include the opener rounds (`OPENER_SLOTS`).
+
+**Supabase keep-alive:**
+- Free projects pause after about 7 days without real database requests. Data is kept, and a paused project can be
+  restored from the dashboard for up to a year. Normal use (sync on launch and save) keeps it awake.
+- `.github/workflows/keepalive.yml` pings `rt_get` daily with a fake code once the repo secrets `SUPABASE_URL` and
+  `SUPABASE_ANON_KEY` are added.
+
+**State:** new settings only (`choose`, `pointer`, `lessons`, `types.chess`), filled in by `merge()` from DEFAULTS.
+
 ## Nov 2026: Adventure 2, "The Deepfire Jewel" (branch `adventure-2-deepfire-jewel`)
 
 The parent's brief: she is nearly done with the Potato Quest, and she asked for a mine adventure: defeat the Monster of Death

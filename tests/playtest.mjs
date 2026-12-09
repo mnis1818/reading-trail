@@ -40,50 +40,69 @@ async function run(label, state) {
     throw new Error('end flow never reached home');
   };
   const play = async type => {
+    // A button can disappear between looking and clicking (a card legitimately redraws, e.g. a chess board resetting
+    // after a wrong move), so clicks inside a night give up after 3 s and the loop looks again.
+    const tap = async (sel, opts = {}) => { try { await page.click(sel, { timeout: 3000, ...opts }); return true; } catch (e) { used.retaps = (used.retaps || 0) + 1; return false; } };
     for (let g = 0; g < 500; g++) {
       await page.waitForTimeout(90);
       const v = await page.evaluate(() => view);
       if (v === 'end') return;
-      if (v === 'intro') { await page.click('[data-a=go]'); continue; }
-      const it = await page.evaluate(() => { const i = curItem(); return { type: i.type, done: i.done, rescuing: i.rescuing, phase: i.phase, rid: curRound().id, ch: !!i.challenge, counted: !!i.counted, g: i.g, filled: i.filled, tiles: i.tiles, opts: i.options && i.options.map(o => ({ c: o.correct, s: o.state })) }; });
+      if (v === 'intro') { await tap('[data-a=go]'); continue; }
+      const it = await page.evaluate(() => { const i = curItem(); return { type: i.type, done: i.done, rescuing: i.rescuing, phase: i.phase, rid: curRound().id, ch: !!i.challenge, counted: !!i.counted, g: i.g, filled: i.filled, tiles: i.tiles, opts: i.options && i.options.map(o => ({ c: o.correct, s: o.state })), busy: !!i.busy, goal: i.goal }; });
+      if (it.type === 'board' && it.done && !it.rescuing) { await tap('[data-a=next]'); continue; }
       if (it.done || it.rescuing) { await page.waitForTimeout(250); continue; }
       const k = type + '-' + it.rid + (it.ch ? '-challenge' : '');
       if (!seen.has(k)) { seen.add(k); await shot(k); }
       if (it.ch && !it.counted) { used.challenge++; await page.evaluate(() => { curItem().counted = true; }); }
       const has = sel => page.$(sel).then(e => e && e.isEnabled());
-      if (await has('[data-a=cake]') && Math.random() < .7) { used.cake++; await page.click('[data-a=cake]', { force: true }); await shot('cake'); continue; }
-      if (await has('[data-a=rescue]') && Math.random() < .08) { used.rescue++; await page.click('[data-a=rescue]', { force: true }); await page.waitForTimeout(150); await shot('rescue'); continue; }
-      if (await has('[data-a=sniff]') && Math.random() < .2) { used.sniff++; await page.click('[data-a=sniff]'); await shot('sniff'); continue; }
-      if (await has('[data-a=ember]') && Math.random() < .3) { used.ember = (used.ember || 0) + 1; await page.click('[data-a=ember]'); await shot('ember'); continue; }
-      if (await has('[data-a=dig]') && Math.random() < .3) { used.dig = (used.dig || 0) + 1; await page.click('[data-a=dig]'); await shot('dig'); continue; }
-      if (it.type === 'passage' && it.phase !== 'done' && await has('[data-a=gnext]') && Math.random() < .6) { used.guide = (used.guide || 0) + 1; await page.click('[data-a=gnext]'); await shot('guide'); continue; }
-      if (it.type === 'read') { await page.click(it.phase === 'helped' ? '[data-a=next]' : (Math.random() < .2 ? '[data-o=miss]' : '[data-o=fluent]')); continue; }
+      if (await has('[data-a=cake]') && Math.random() < .7) { used.cake++; await tap('[data-a=cake]', { force: true }); await shot('cake'); continue; }
+      if (await has('[data-a=rescue]') && Math.random() < .08) { used.rescue++; await tap('[data-a=rescue]', { force: true }); await page.waitForTimeout(150); await shot('rescue'); continue; }
+      if (await has('[data-a=sniff]') && Math.random() < .2) { used.sniff++; await tap('[data-a=sniff]'); await shot('sniff'); continue; }
+      if (await has('[data-a=ember]') && Math.random() < .3) { used.ember = (used.ember || 0) + 1; await tap('[data-a=ember]'); await shot('ember'); continue; }
+      if (await has('[data-a=dig]') && Math.random() < .3) { used.dig = (used.dig || 0) + 1; await tap('[data-a=dig]'); await shot('dig'); continue; }
+      if (it.type === 'passage' && it.phase !== 'done' && await has('[data-a=gnext]') && Math.random() < .6) { used.guide = (used.guide || 0) + 1; await tap('[data-a=gnext]'); await shot('guide'); continue; }
+      if (it.type === 'read') {
+        await tap(it.phase === 'helped' ? '[data-a=next]' : (Math.random() < .2 ? '[data-o=miss]' : '[data-o=fluent]'), { timeout: 5000 });        continue;
+      }
       if (it.type === 'choice') {
         let i = it.opts.findIndex(o => Math.random() < .8 ? o.c : (!o.c && !o.s)); if (i < 0) i = it.opts.findIndex(o => o.c);
-        try { await page.click(`[data-a=choose][data-i="${i}"]`, { timeout: 5000 }); } catch (e) { console.log("STUCK", JSON.stringify(await page.evaluate(() => ({ view, rid: curRound().id, it: { ...curItem(), options: curItem().options.length }, html: document.getElementById("app").innerHTML.slice(0, 800) }))), "ERRORS", JSON.stringify(errors)); throw e; } continue;
+        await tap(`[data-a=choose][data-i="${i}"]`, { timeout: 5000 }); continue;
       }
       if (it.type === 'build') {
         const right = it.tiles.findIndex(t => !t.used && t.t === it.g[it.filled]);
         const wrong = it.tiles.findIndex(t => !t.used && t.t !== it.g[it.filled]);
-        await page.click(`[data-a=btile][data-i="${Math.random() < .1 && wrong >= 0 ? wrong : right}"]`, { force: true }); continue;
+        await tap(`[data-a=btile][data-i="${Math.random() < .1 && wrong >= 0 ? wrong : right}"]`, { force: true }); continue;
       }
       if (it.type === 'minute') {
-        if (it.phase === 'ready') { await page.click('[data-a=mstart]'); await page.evaluate(() => { const i = curItem(); i.t0 = Date.now() - 61000; }); await page.waitForTimeout(500); continue; }
-        if (it.phase === 'end') { const w = await page.$$('[data-a=mw]'); await w[Math.floor(w.length * 0.4)].click(); await page.click('[data-a=mdone]'); continue; }
-        if (it.phase === 'done') { await page.click('[data-a=mnext]'); used.minute = (used.minute || 0) + 1; continue; }
+        if (it.phase === 'ready') { await tap('[data-a=mstart]'); await page.evaluate(() => { const i = curItem(); i.t0 = Date.now() - 61000; }); await page.waitForTimeout(500); continue; }
+        if (it.phase === 'end') { const w = await page.$$('[data-a=mw]'); await w[Math.floor(w.length * 0.4)].click(); await tap('[data-a=mdone]'); continue; }
+        if (it.phase === 'done') { await tap('[data-a=mnext]'); used.minute = (used.minute || 0) + 1; continue; }
+        if (await has('[data-a=wnext]')) { await tap('[data-a=wnext]'); await tap('[data-a=wnext]'); used.clicker = (used.clicker || 0) + 1; }
         await page.waitForTimeout(300); continue;
       }
-      if (it.type === 'passage') {
-        if (it.phase === 'ready') { await page.click('[data-a=pstart]'); await page.waitForTimeout(300); continue; }
-        if (it.phase === 'reading') { if (Math.random() < .5) { const w = await page.$$('[data-a=pw]'); await w[Math.floor(Math.random() * w.length)].click(); } await page.click('[data-a=pdone]'); continue; }
-        await page.click('[data-a=pnext]'); used.passage++; continue;
+      if (it.type === 'board') {
+        if (it.busy) { await page.waitForTimeout(300); continue; }
+        const mv = await page.evaluate(wrong => {
+          const it = curItem(), g = new ChessLib.Chess(it.fen), all = g.moves({ verbose: true });
+          const good = all.filter(m => { if (it.goal === 'mate1' || (it.goal === 'mate2' && it.step === 1)) { g.move(m); const x = g.isCheckmate(); g.undo(); return x; } return (CHESS_SOL[it.cid].acc || []).includes(m.from + m.to + (m.promotion || '')); });
+          const bad = all.filter(m => !good.includes(m)), m = wrong && bad.length ? bad[0] : good[0];
+          return m ? [m.from, m.to] : null;
+        }, Math.random() < .15);
+        if (!mv) throw new Error('no move found for a board card');
+        used.board = (used.board || 0) + 1;
+        await tap(`[data-s=${mv[0]}]`); await tap(`[data-s=${mv[1]}]`); await page.waitForTimeout(it.goal === 'mate2' ? 1100 : 350); continue;
       }
-      if (it.type === 'fact' || it.type === 'vocabLearn' || it.type === 'listen') { await page.click('[data-a=next]'); continue; }
-      if (it.type === 'vocabUse') { await page.click('[data-a=use][data-o="1"]'); continue; }
+      if (it.type === 'passage') {
+        if (it.phase === 'ready') { await tap('[data-a=pstart]'); await page.waitForTimeout(300); continue; }
+        if (it.phase === 'reading') { if (await has('[data-a=wnext]')) { for (let c = 0; c < 4; c++) await tap('[data-a=wnext]'); used.clicker = (used.clicker || 0) + 1; await shot('clicker'); } if (Math.random() < .5) { const w = await page.$$('[data-a=pw]'); await w[Math.floor(Math.random() * w.length)].click(); } await tap('[data-a=pdone]'); continue; }
+        await tap('[data-a=pnext]'); used.passage++; continue;
+      }
+      if (it.type === 'fact' || it.type === 'vocabLearn' || it.type === 'listen') { await tap('[data-a=next]'); continue; }
+      if (it.type === 'vocabUse') { await tap('[data-a=use][data-o="1"]'); continue; }
     }
     throw new Error('night never ended: ' + type);
   };
-  for (const type of ['reading', 'stories', 'math', 'words', 'world']) {
+  for (const type of ['reading', 'stories', 'math', 'words', 'world', 'chess']) {
     await page.evaluate(t => { state.settings.next = t; }, type);
     await page.click('[data-a=start]'); await page.waitForTimeout(250);
     if (await page.$('[data-a=pickhero]')) { await shot('hero'); await page.click('[data-a=pickhero]'); await page.waitForTimeout(250); }
@@ -92,6 +111,12 @@ async function run(label, state) {
     await play(type);
     await endFlow(type);
   }
+  // her choice: the choose screen, Bramblewick's pick and its bonus gem
+  await page.evaluate(() => { state.settings.next = 'auto'; state.settings.choose = true; render(); });
+  await page.click('[data-a=start]'); await page.waitForTimeout(250); await shot('choose');
+  const sug = await page.evaluate(() => suggestType());
+  await page.click(`[data-a=choosetype][data-v=${sug}]`); await page.waitForTimeout(250); await page.click('[data-a=fight]');
+  await play('chosen-' + sug); used.chose = sug + (await page.evaluate(() => lastResult && lastResult.pickGem) ? ' (+pick gem)' : ' (NO pick gem)'); await endFlow('chosen');
   // a boss night (every 5th stop ends with a boss phase and a crystal chest)
   await page.evaluate(() => { while (!isBossStop(stopIdx()) || stopIdx() >= STOPS.length - 1) state.steps++; state.settings.next = 'words'; render(); });
   await page.click('[data-a=start]'); await page.waitForTimeout(250); await shot('story-boss');

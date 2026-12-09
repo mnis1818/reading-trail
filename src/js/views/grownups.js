@@ -94,19 +94,19 @@ function renderParent(){
       <div class="panel"><h3>Focus areas</h3><div class="muted" style="font-size:13px">Checked areas get extra nights in the rotation. Set from her Acadience and i-Ready results, and change anytime.</div>
         <div class="checks">${Object.entries(FOCUS).map(([k, f]) => `<label class="check"><input type="checkbox" id="f-${k}" data-set="focus" data-k="${k}" ${S.focus[k]?"checked":""}> ${f.label}</label>`).join("")}</div>
         <div class="muted" style="font-size:13px">Rotation now: ${rotationPlan().map(t => TYPES[t].e).join(" ")}</div>
-        <label class="check"><input type="checkbox" id="s-mr" data-set="mathReview" ${S.mathReview?"checked":""}> Two quick math puzzles on non-math nights (Daily Rune)</label></div>
+        <label class="check"><input type="checkbox" id="s-mr" data-set="mathReview" ${S.mathReview?"checked":""}> End nights with a short closer (rotates: math, chess, science recall, big words, trick words)</label></div>
       <div class="panel"><h3>Rewards and challenges</h3><div class="checks">
         <label class="check"><input type="checkbox" id="s-ch" data-set="challenges" ${S.challenges?"checked":""}> Challenge questions (1–2 a night, a step harder, earn gems)</label>
         <label class="check"><input type="checkbox" id="s-pu" data-set="powerups" ${S.powerups?"checked":""}> Power-ups and treasure chest (honey cakes, Sir Prickles' rescues, sniffs and shields)</label>
         <label class="check"><input type="checkbox" id="s-ad" data-set="adapt" ${S.adapt?"checked":""}> Grow with her (turns on stretch trick words and within-20 math when she's ready)</label>
         <label class="check"><input type="checkbox" id="s-cp" data-set="chapters" ${S.chapters?"checked":""}> Story chapter after each battle</label></div>
       </div>
-      <div class="panel"><h3>Nightly rotation</h3><div class="muted" style="font-size:13px">Nights take turns through the checked kinds, in this order.</div>
+      <div class="panel"><h3>Kinds of nights</h3><div class="muted" style="font-size:13px">She chooses from the checked kinds each night (or they take turns, if choosing is off in "Choosing and lessons"). Picking a "Next night" here skips her choice for one night.</div>
         <div class="checks">${typeChecks}</div>
         <div class="field"><label for="s-next">Next night</label><select id="s-next" data-set="next">
-          <option value="auto" ${S.next==="auto"?"selected":""}>Next in rotation (${TYPES[rotationPlan()[state.rotation % Math.max(1, rotationPlan().length)]||"reading"].name})</option>
+          <option value="auto" ${S.next==="auto"?"selected":""}>${S.choose!==false ? "Her choice (Bramblewick suggests " + TYPES[suggestType()].name + ")" : "Next in rotation (" + TYPES[rotationPlan()[state.rotation % Math.max(1, rotationPlan().length)]||"reading"].name + ")"}</option>
           ${TYPE_ORDER.map(t => `<option value="${t}" ${S.next===t?"selected":""}>${TYPES[t].name}</option>`).join("")}</select></div>
-        <label class="check"><input type="checkbox" id="s-warm" data-set="warmup" ${S.warmup?"checked":""}> Start math, word and lesson nights with a few trick words</label>
+        <label class="check"><input type="checkbox" id="s-warm" data-set="warmup" ${S.warmup?"checked":""}> Start nights with a short opener (rotates: trick words, science, chess, big words, math)</label>
       </div>
       <div class="panel"><h3>Math level</h3><div class="seg">
           <button data-a="math" data-v="10" aria-pressed="${S.mathMax===10}">Within 10</button>

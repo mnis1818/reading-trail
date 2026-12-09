@@ -1,0 +1,36 @@
+/* ---------------- Dec 2026: choose your magic, chess board, word clicker ---------------- */
+/* choose tonight's magic */
+.magicgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;overflow-y:auto;padding:2px 2px 8px}
+.magic{border:0;background:var(--surface);border-radius:18px;box-shadow:var(--shadow);padding:12px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-height:132px;position:relative}
+.magic .me{font-size:40px;line-height:1.1}
+.magic b{font-family:var(--f-display);font-size:16px;line-height:1.2}
+.magic .mb{font-size:13px;color:var(--ink-soft);line-height:1.3}
+.magic.pick{box-shadow:var(--shadow),0 0 0 3px var(--sun),0 0 16px rgba(240,194,75,.5)}
+.pickbadge{font-size:12px;font-weight:700;background:var(--sun-soft);color:var(--ink);border-radius:999px;padding:3px 8px;margin-top:2px}
+/* chess */
+.chessq{font-size:20px;font-weight:700;max-width:24ch;line-height:1.3;margin-top:22px}
+.chessline{font-size:15px;color:var(--ink-soft);font-weight:700;letter-spacing:.02em}
+.boardwrap{width:100%;max-width:340px}
+.board{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.25);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.board g{cursor:pointer}
+.board .pc{font-family:"ChessGlyphs","Noto Sans Symbols 2","Segoe UI Symbol",serif;font-size:34px;pointer-events:none}
+.board .pc.w{fill:#FFFDF6;stroke:#2C2116;stroke-width:1.2px;paint-order:stroke}
+.board .pc.b{fill:#231F1A;stroke:#000;stroke-width:.5px}
+.board .coord{font-family:var(--f-read);font-size:9px;font-weight:700;pointer-events:none}
+.board .coord.dk{fill:#9A7146}.board .coord.lt{fill:#F3E2C2}
+.board .hintsq{animation:pulse 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.chessok{font-family:var(--f-display);font-size:22px;color:var(--good)}
+.chessex{font-size:16px;line-height:1.4;max-width:30ch;color:var(--ink)}
+/* word clicker */
+.passage.clicking .pw.cur{background:var(--sun-soft);box-shadow:0 0 0 3px var(--sun);border-radius:6px}
+.passage.clicking .pw.rd{opacity:.55}
+.passage.clicking .ps.lit{background:rgba(240,194,75,.12)}
+.clicker{display:flex;gap:8px;align-items:stretch}
+.clicker .btn{min-height:64px}
+.clicker .clickbig{flex:1;font-size:24px}
+.card:has(.board){justify-content:flex-start;gap:8px;padding-top:12px}
+.card:has(.board) .tag{position:static;align-self:flex-start}
+.card:has(.board) .chessq{margin-top:0;font-size:19px}
+.card:has(.board) .hear.sm{display:none}
+.boardwrap{max-width:320px}
+.card:has(.chessok) .boardwrap{max-width:220px}

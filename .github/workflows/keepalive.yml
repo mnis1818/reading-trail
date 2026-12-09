@@ -1,0 +1,30 @@
+# Keeps the free Supabase sync project from pausing. Supabase pauses Free-plan projects that get too little database
+# activity over 7 days ("a few user requests to the database each day" is enough). Normal use of the app counts,
+# because it syncs on every launch and save; this daily ping covers weeks with no practice.
+# To turn it on, add two repository secrets (GitHub → Settings → Secrets and variables → Actions):
+#   SUPABASE_URL       the Project URL, e.g. https://xxxx.supabase.co
+#   SUPABASE_ANON_KEY  the anon public key (safe: the table is locked and the functions need the family's sync code)
+# The ping asks rt_get for a code that doesn't exist, so it reads nothing and changes nothing.
+# Note: GitHub turns off scheduled workflows after 60 days with no commits to a public repo; it emails first,
+# and one click (Actions → this workflow → Enable) turns it back on.
+name: Keep Supabase awake
+on:
+  schedule:
+    - cron: "23 14 * * *"   # once a day, 14:23 UTC
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the sync database
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Add the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets to turn this on."; exit 0; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${URL%/}/rest/v1/rpc/rt_get" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            -d '{"p_code":"keepalive-ping-not-a-real-code"}')
+          echo "Supabase answered HTTP $code"
+          test "$code" = "200"

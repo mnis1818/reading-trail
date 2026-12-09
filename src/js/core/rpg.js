@@ -199,9 +199,9 @@ Object.assign(ACTIONS, {
 /* ---- grown-ups: names, settings and progress for the new pieces ---- */
 Object.assign(SKILL_NAMES, {doubles:"Doubles and near doubles", family:"Fact families", fewer:"How many fewer? stories", between:"Number between",
   expanded:"Tens + ones (57 = 50 + 7)", tally:"Tally marks", timeword:"Time story problems", solid:"3-D shapes"});
-SETTINGS_PANELS.push(() => `<div class="panel"><h3>Reading guide</h3><div class="checks">
-  <label class="check"><input type="checkbox" data-ext="guide" ${state.settings.guide?"checked":""}> Story Scrolls: light up one line at a time (▼ Next line), fade the rest</label></div>
-  <div class="muted" style="font-size:13px">Text on scrolls is bigger now, one sentence per line. The guide helps her keep her place; turn it off once she tracks well on her own. It switches off after she taps Done, so you can check every word.</div></div>`);
+SETTINGS_PANELS.push(() => `<div class="panel"><h3>Keeping her place</h3>
+  <div class="seg">${[["word","Word clicker"],["line","Line guide"],["off","Off"]].map(([v, l]) => `<button data-a="pointer" data-v="${v}" aria-pressed="${pointerMode()===v}">${l}</button>`).join("")}</div>
+  <div class="muted" style="font-size:13px">On Story Scrolls and one-minute reads. <b>Word clicker</b>: the word she is on lights up, and she taps 👉 Next word as she reads each one (you still tap any word to mark a miss; at the end of a one-minute read the clicker shows where she got to). <b>Line guide</b>: one sentence lit at a time, with ▲ ▼. The text is big and one sentence per line either way.</div></div>`);
 CHANGE_HANDLERS.guide = el => { state.settings.guide = el.checked; save(); };
 PROGRESS_PANELS.push(() => {
   const wd = weakDomain(), d = DOMAINS.find(x => x.id===wd), lvl = heroLevel();

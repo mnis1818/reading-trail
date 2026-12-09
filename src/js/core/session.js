@@ -120,7 +120,15 @@ function buildSession(type){
   BUILD.used.clear(); BUILD.fp.clear();
   const S = state.settings, short = S.length==="short";
   const rounds = [], push = (id, items) => { if(items && items.length) rounds.push({id, items, retry:[], retryAdded:false}); };
-  const warm = () => { if(S.warmup) push("warm", readItems(pickWeighted(trickPool(), short?3:4, w=>"t:"+w), "t:")); };
+  /* Openers and closers rotate (core/bookends.js): trick words, science, chess, big words or math. */
+  const ends = bookendKinds(type);
+  const warm = () => { const r = ends.op && openerRound(ends.op, short); if(r) push(r[0], r[1]); };
+  if(type==="chess"){
+    warm();
+    push("tactics", chessTacticItems(short ? 3 : 4));
+    push("opening", [...chessOpeningItems(1), ...(short ? [] : chessQItems(1, ["Openings"]))]);
+    push("theory", chessQItems(short ? 2 : 3, CHESS_THEORY));
+  }
   if(type==="reading"){
     const N = short ? {trick:5,match:3,decode:5,bd:4} : {trick:8,match:5,decode:8,bd:6};
     if(S.rounds.trick) push("trick", readItems(pickWeighted(trickPool(), N.trick, w=>"t:"+w), "t:"));
@@ -165,15 +173,13 @@ function buildSession(type){
   }
   if(type==="world"){
     warm();
-    const items = [];
+    const k = w => "e:"+w.id, n = short ? 3 : 4;
     // Adventure 2: Mine Lore lessons first while some are still new
-    const lore = WORLD.filter(w => MINE_LORE.has(w.id)), wpool = questIdx()===1 && lore.filter(w => !state.stats["e:"+w.id]).length >= 4 ? lore : WORLD;
-    pickWeighted(wpool, short?3:4, w=>"e:"+w.id).forEach(w => {
-      const opts = shuffle(w.o.map((o,j) => ({html:`<span class="oe">${o[0]}</span> ${esc(o[1])}`, correct:j===0, t:o[1]})));
-      items.push({type:"fact", w}, {type:"choice", key:"e:"+w.id, text:true, say:[w.q, ...opts.map(o=>o.t)], fallback:w.q,
-        display:`<div class="lessonq">${esc(w.q)}</div>`, options:opts});
-    });
-    push("lesson", items);
+    const lore = WORLD.filter(w => MINE_LORE.has(w.id)), freshLore = questIdx()===1 && lore.filter(w => !state.stats[k(w)]).length >= 4;
+    // Dec 2026: Big Ideas (Einstein, Curie, atoms, space, world money) by default, with one Mine Lore lesson during Adventure 2
+    const picks = S.lessons==="standard" ? pickWeighted(freshLore ? lore : WORLD, n, k)
+      : pickWeighted(bigPool(), freshLore ? n-1 : n, k).concat(freshLore ? pickWeighted(lore, 1, k) : []);
+    push("lesson", picks.flatMap(lessonCards));
     if(S.rounds.vocab) push("vocab", vocabItems(short));
   }
   if(type==="stories"){
@@ -185,7 +191,7 @@ function buildSession(type){
     push("scroll", items);
     push("scrollq", passageQuestions(ps, short ? 3 : 4));
   }
-  if(type!=="math" && S.mathReview) push("rune", pickWeighted(MATH_REVIEW, 2, k=>"k:"+k).map(mathItem));
+  { const r = ends.cl && closerRound(ends.cl); if(r) push(r[0], r[1]); }
   if(S.challenges) addChallenges(type, rounds, short ? 1 : 2);
   const boss = isBossStop(stopIdx());
   if(boss) push("boss", bossItems(type));
@@ -209,12 +215,13 @@ function bossItems(type){
     sound: () => soundItem(pickWeighted(SOUNDS, 1, x=>`pa:${x.k}:${x.w}`)[0]),
     wiz: () => { const [z, i] = pickWeighted(WIZ.map((z, i) => [z, i]), 1, ([z, i])=>`vw:${z.k}:${i}`)[0]; return wizItem(z, i); },
     bd: () => bdItem(pickWeighted(BD_WORDS, 1, w=>"b:"+w)[0], Math.random() < .4),
+    chess: () => chessTacticItems(1)[0],
     // review only: a lesson she has already been taught (the boss card shows no fact)
     world: () => { const taught = WORLD.filter(w => state.stats["e:"+w.id]); if(!taught.length) return mk.trick();
       const w = pickWeighted(taught, 1, w=>"e:"+w.id)[0], opts = shuffle(w.o.map((o,j) => ({html:`<span class="oe">${o[0]}</span> ${esc(o[1])}`, correct:j===0, t:o[1]})));
       return {type:"choice", key:"e:"+w.id, text:true, say:[w.q, ...opts.map(o=>o.t)], fallback:w.q, display:`<div class="factemoji" style="font-size:52px">${w.e}</div><div class="lessonq">${esc(w.q)}</div>`, options:opts}; }
   };
-  const plan = {reading:["decode","math","wiz"], stories:["trick","sound","math"], math:["math","math","trick"], words:["sound","bd","math"], world:["world","decode","math"]}[type] || ["trick","math","wiz"];
+  const plan = {reading:["decode","math","wiz"], stories:["trick","sound","math"], math:["math","math","trick"], words:["sound","bd","math"], world:["world","decode","math"], chess:["chess","sound","math"]}[type] || ["trick","math","wiz"];
   plan.forEach(k => { const it = mk[k](); if(it){ it.boss = true; out.push(it); } });
   return out;
 }
@@ -245,6 +252,7 @@ function buildItem(p){
 /* Challenge questions: each slot is [round id, maker]; makers return null when nothing fits her settings. */
 function challengeItem(kind){
   const S = state.settings;
+  if(kind==="mate2") return chessMate2Item();
   if(kind==="trick"){
     if(S.tiers[3]) return null;
     const w = pickWeighted(TRICK[3].split(" "), 1, w=>"t:"+w)[0];
@@ -277,13 +285,16 @@ function challengeItem(kind){
 const CHALLENGE_SLOTS = {
   reading:[["trick","trick"],["decode","decode"]],
   math:[["facts","add"],["facts","sub"]],
-  words:[["build","build"],["sounds","syll"],["warm","trick"]],
-  stories:[["warm","trick"]],
-  world:[["lesson","world"],["warm","trick"]]
+  words:[["build","build"],["sounds","syll"]],
+  stories:[["scrollq","world"]],
+  world:[["lesson","world"]],
+  chess:[["tactics","mate2"],["opening","mate2"]]
 };
+/* Openers rotate (core/bookends.js), so a challenge can also land in whichever opener ran tonight. */
+const OPENER_SLOTS = [["warm","trick"],["spark","world"],["warmc","mate2"],["words2","trick"],["warmm","add"]];
 function addChallenges(type, rounds, want){
   let made = 0;
-  for(const [rid, kind] of shuffle(CHALLENGE_SLOTS[type])){
+  for(const [rid, kind] of shuffle((CHALLENGE_SLOTS[type] || []).concat(OPENER_SLOTS))){
     if(made >= want) break;
     const r = rounds.find(x => x.id===rid), it = r && challengeItem(kind);
     if(!it) continue;

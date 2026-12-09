@@ -3,7 +3,9 @@
 const CREDITS = [
   ["Andika font", "SIL International", "SIL Open Font License 1.1"],
   ["Cinzel font", "Natanael Gama", "SIL Open Font License 1.1"],
-  ["Voices", "Kokoro-82M by hexgrad (af_heart, af_sarah, bm_george, am_puck, am_fenrir)", "Apache License 2.0"],
+  ["Chess pieces font", "Noto Sans Symbols 2, The Symbols Project Authors (Google Fonts)", "SIL Open Font License 1.1"],
+  ["Chess rules engine", "chess.js by Jeff Hlywa", "BSD 2-Clause License"],
+  ["Voices", "Kokoro-82M by hexgrad (af_heart, af_sarah, af_sky, af_bella, bf_emma, bm_george, bm_lewis, am_puck, am_fenrir, am_onyx)", "Apache License 2.0"],
   ["Pictures", "OpenMoji, the open-source emoji and icon project (openmoji.org)", "CC BY-SA 4.0"],
   ["Offline support", "Workbox by Google", "MIT License"]
 ];

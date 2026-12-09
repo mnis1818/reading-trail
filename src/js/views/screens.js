@@ -22,7 +22,7 @@ function resumeBattle(){
   const o = savedBattle(); if(!o) return;
   session = o.session;
   const it = session.rounds[session.ri] && session.rounds[session.ri].items[session.ii];
-  if(it){ it.rescuing = false; if(it.type==="passage" && it.phase==="reading"){ it.phase = "ready"; it.t0 = it.t1 = null; } }
+  if(it){ it.rescuing = false; if(it.type==="passage" && it.phase==="reading"){ it.phase = "ready"; it.t0 = it.t1 = null; it.wi = 0; } }
   if(o.view==="card" && it){ if(it.done) next(); else enterCard(); }
   else { view = o.view==="story" ? "story" : "intro"; render(); }
 }
@@ -55,7 +55,7 @@ function askLeave(){
 }
 function render(){
   useQuest(); autoEquip();
-  ({home:renderHome, hero:renderHero, story:renderStory, intro:renderIntro, card:renderCard, end:renderEnd, parent:renderParent, forge:renderForge, chapter:() => renderChapter(chapterView, null, chapterBook)})[view]();
+  ({home:renderHome, choose:renderChoose, hero:renderHero, story:renderStory, intro:renderIntro, card:renderCard, end:renderEnd, parent:renderParent, forge:renderForge, chapter:() => renderChapter(chapterView, null, chapterBook)})[view]();
   artify(app); persistSession(); trackHistory();
   if(view==="card") guideScroll();
 }
@@ -113,7 +113,7 @@ function renderHome(){
       ${state.hero ? `<div class="xpbar" title="Level ${lvl}: ${into} of ${HERO_XP} XP"><i style="width:${Math.round(100*into/HERO_XP)}%"></i><span>Lv ${lvl}</span></div>` : ""}</div>
       <span class="relic ${Q.id}" title="The ${esc(Q.relicName)}">${Q.relic}</span></div>
     <div class="map-wrap${Q.down?" deep":""}" id="map">${m.svg}</div>
-    <div class="tonight${isBossStop(cur)?" bossnight":""}"><span class="te">${t.e}</span><div style="flex:1;min-width:0"><div class="tl">Tonight: ${t.name}</div><div class="muted" style="font-size:13px">vs ${s.e} ${esc(s.name)}${isBossStop(cur)?" · ⚔️ BOSS":""}</div></div></div>
+    <div class="tonight${isBossStop(cur)?" bossnight":""}"><span class="te">${chooseOn() ? "🪄" : t.e}</span><div style="flex:1;min-width:0"><div class="tl">${chooseOn() ? "Tonight: you choose!" : "Tonight: " + t.name}</div><div class="muted" style="font-size:13px">vs ${s.e} ${esc(s.name)}${isBossStop(cur)?" · ⚔️ BOSS":""}${chooseOn() ? ` · ⭐ ${esc(TYPES[suggestType()].name)} +1 ✦` : ""}</div></div></div>
     ${savedBattle() ? `<div class="tonight" style="border:2px solid var(--sun)"><span class="te">⚔️</span><div style="flex:1;min-width:0"><div class="tl">Tonight's battle is waiting!</div><div class="muted" style="font-size:13px">★ ${(() => { const b = savedBattle().session; return b.stars + (b.bonus||0); })()} stars so far</div></div></div>
     <div class="row"><button class="btn soft" style="flex:1" data-a="discardbattle">Start over</button><button class="btn primary big" style="flex:2" data-a="resume">Keep going</button></div>`
     : `<button class="btn primary big block" data-a="start">Begin the battle</button>`}
@@ -237,7 +237,7 @@ function renderCard(){
   if(it.type==="passage"){
     const r1 = session.scroll && session.scroll.r1, res = it.phase==="done" ? passageResult(it) : null;
     body = `<span class="tag" style="background:var(--sun-soft);color:var(--ink)">${it.read===1 ? "First read" : "Read it again"}</span>${passageHTML(it.p, it)}`;
-    const gb = guideOn(it) ? guideBar(it) : "";
+    const gb = guideOn(it) ? guideBar(it) : clickerOn(it) ? clickerBar() : "";
     if(it.phase==="ready") foot = `${gb}<div class="hint" style="text-align:center;max-width:none">${it.read===1 ? "Grown-up: tap Start as she begins. Tap any word she misses or needs help with." : "Can she read it even more smoothly this time?"}</div><button class="btn primary big block" data-a="pstart">▶ Start reading</button>`;
     else if(it.phase==="reading") foot = `${gb}<div class="row"><span class="ptime" id="ptime">0s</span><button class="btn good big" style="flex:1" data-a="pdone">✓ Done</button></div>`;
     else {
@@ -280,14 +280,14 @@ function renderCard(){
 /* Reading guide (Nov 2026): on Story Scrolls the text is big, one sentence per line, and the line she's on is
    lit up while the rest fades, so she doesn't lose her place. ▼ moves the light down a line (the grown-up or she
    taps it); tapping words still marks misses. It turns off once she's done, so every word can be checked. */
-const guideOn = it => state.settings.guide && it && it.type==="passage" && it.phase!=="done";
+const guideOn = it => pointerMode()==="line" && it && it.type==="passage" && it.phase!=="done";
 function guideBar(it){
   const n = sentencesOf(it.p).length, gi = it.gi||0;
   return `<div class="guidebar"><button class="btn soft" data-a="gprev" aria-label="Back one line" ${gi<=0?"disabled":""}>▲</button>
     <span class="muted">Line ${gi+1} of ${n}</span><button class="btn primary" data-a="gnext" aria-label="Next line" ${gi>=n-1?"disabled":""}>▼ Next line</button></div>`;
 }
 function guideScroll(){
-  const c = document.getElementById("card"), el = c && c.querySelector(".ps.cur, .ps.now"); if(!el) return;
+  const c = document.getElementById("card"), el = c && c.querySelector(".pw.cur, .ps.cur, .ps.now"); if(!el) return;
   const top = el.offsetTop - c.clientHeight/2 + el.offsetHeight/2;
   try{ c.scrollTo({top:Math.max(0, top), behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }catch(e){ c.scrollTop = Math.max(0, top); }
 }
@@ -296,16 +296,17 @@ Object.assign(ACTIONS, {
   gprev: () => { const it = curItem(); if(it.type!=="passage") return; it.gi = Math.max(0, (it.gi||0)-1); render(); }
 });
 /* Item states the power-ups care about. */
-const scorable = it => it.type==="read" || it.type==="choice" || it.type==="build";
+const scorable = it => it.type==="read" || it.type==="choice" || it.type==="build" || it.type==="board";
 const openItem = it => scorable(it) && !it.done && !it.rescuing && it.phase!=="helped" && !it.retry;
 function cakeReady(it){
   if(!state.settings.powerups || cakesLeft()<=0 || it.cakeUsed || it.retry || it.done || it.rescuing) return false;
   if(it.type==="read") return it.phase==="helped";
   if(it.type==="choice") return it.tries===1 && it.options.length>=3;
   if(it.type==="build") return it.mistakes>0;
+  if(it.type==="board") return it.tries===1 && !it.busy;
   return false;
 }
-const canSniff = it => (it.type==="choice" && it.options.length>=3 && it.options.some(o => !o.correct && !o.state)) || (it.type==="build" && it.hintPos===undefined);
+const canSniff = it => (it.type==="choice" && it.options.length>=3 && it.options.some(o => !o.correct && !o.state)) || (it.type==="build" && it.hintPos===undefined) || (it.type==="board" && !it.hint && !it.busy);
 function powersRow(it){
   if(!scorable(it) || !state.settings.powerups) return "";
   const b = [], P = powersOn();
@@ -377,6 +378,7 @@ function chestRewards(res){
   if(c.honey) out.push(["🍯", c.honey===1 ? "A honey cake" : c.honey+" honey cakes", "After a miss, eat one to try again for the star"]);
   if(c.gem) out.push(["✦", c.gem===1 ? "A shiny gem" : c.gem+" shiny gems", "Spend gems at Gimble's forge"]);
   if(res.dug) out.push([res.dug==="gem" ? "⛏️" : "🍯", res.dug==="gem" ? "Gimble dug up a gem" : "Gimble dug up a honey cake", ""]);
+  if(res.pickGem) out.push(["⭐", "Bramblewick's pick: a bonus gem", "For choosing the night he suggested"]);
   if(res.streakGem) out.push(["✦", `Bonus gem: ${res.streakGem} nights in a row!`, ""]);
   res.drops.forEach(g => out.push([g.e, g.name, "Legendary! " + PERKS[g.perk], "legend"]));
   if(res.bossGems) out.push(["⚔️", `Boss bonus: ${res.bossGems} gems`, "For beating the boss"]);
@@ -400,6 +402,7 @@ function chestSpeech(res){
   const c = res.chest, tier = c.tier || "wood", parts = [];
   if(tier!=="wood") parts.push(tier==="crystal" && !res.drops.length ? LINES.chest.crystalPlain : LINES.chest[tier]);
   parts.push(c.gem===2 ? (c.honey ? LINES.chest.gem2honey : LINES.chest.gem2) : c.gem && c.honey ? LINES.chest.both : c.gem ? LINES.chest.gem1 : c.honey===2 ? LINES.chest.honey2 : LINES.chest.honey1);
+  if(res.pickGem) parts.push(LINES.pickGem);
   if(res.streakGem) parts.push(res.streakGem, LINES.streak);
   if(res.drops.length) parts.push(LINES.bossWin);
   res.drops.forEach(g => parts.push(gearSay(g)));
