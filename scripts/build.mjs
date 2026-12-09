@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execSync } from 'node:child_process';
 import { generateSW } from 'workbox-build';
 const DIST = path.resolve('dist');
 fs.rmSync(DIST, { recursive: true, force: true }); fs.mkdirSync(DIST);
@@ -14,7 +15,10 @@ const build = crypto.createHash('sha1').update(js + css).digest('hex').slice(0, 
 fs.writeFileSync(path.join(DIST, 'app.js'), js);
 fs.writeFileSync(path.join(DIST, 'styles.css'), css);
 fs.copyFileSync('src/fonts.css', path.join(DIST, 'fonts.css'));
-fs.writeFileSync(path.join(DIST, 'index.html'), fs.readFileSync('src/index.html', 'utf8').replaceAll('%BUILD%', build));
+// The date of the commit being built, shown in Grown-ups so the parent can tell which version the phone runs.
+let built = new Date().toISOString().slice(0, 10);
+try { built = execSync('git log -1 --format=%cs', { encoding: 'utf8' }).trim() || built; } catch (e) {}
+fs.writeFileSync(path.join(DIST, 'index.html'), fs.readFileSync('src/index.html', 'utf8').replaceAll('%BUILD%', build).replaceAll('%BUILT%', built));
 fs.cpSync('public', DIST, { recursive: true });
 if (!fs.existsSync(path.join(DIST, 'audio', 'manifest.json'))) console.warn('WARNING: no audio. Run `npm run audio` first.');
 const { count, size, warnings } = await generateSW({

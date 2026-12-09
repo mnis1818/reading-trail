@@ -47,6 +47,7 @@
  "core/minute.js",
  "core/backup.js",
  "core/sync.js",
+ "core/update.js",
  "views/credits.js",
  "core/flow.js"
 ]

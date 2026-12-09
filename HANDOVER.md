@@ -83,6 +83,17 @@ The parent's requests:
 
 **State:** new settings only (`choose`, `pointer`, `lessons`, `types.chess`), filled in by `merge()` from DEFAULTS.
 
+**App updates** (`core/update.js`, test `tests/update_test.mjs`):
+- The service worker took over new versions as soon as they downloaded, but the open page kept running the old
+  code, so a quick close and reopen still showed the old version. A big update (hundreds of new clips) downloads one
+  file at a time and can take a few minutes on a phone.
+- Now, when a new version takes control, the page reloads at a calm moment: home screen, no battle, no dialog,
+  nothing being typed. Otherwise it waits until she gets home. A paused battle is saved and survives it. At most one
+  reload a minute.
+- The app also checks for a new version whenever it comes back to the front.
+- Grown-ups → Settings → App version shows the build date (the commit date, stamped by `scripts/build.mjs`) and id.
+- This only helps from the update after the one that installs it.
+
 ## Nov 2026: Adventure 2, "The Deepfire Jewel" (branch `adventure-2-deepfire-jewel`)
 
 The parent's brief: she is nearly done with the Potato Quest, and she asked for a mine adventure: defeat the Monster of Death

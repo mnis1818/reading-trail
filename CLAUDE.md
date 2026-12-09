@@ -22,7 +22,7 @@ A nightly 5–8 minute reading and math quest for a first grader. It's an instal
    - the content check;
    - two full playthroughs (her save and a fresh install);
    - offline in Chromium and WebKit;
-   - sync, backup, resume (Chromium and WebKit), and the Android checks.
+   - sync, backup, resume (Chromium and WebKit), app updates, and the Android checks.
 5. **Recording voice lines.** Only needed when spoken text changes.
    - **Python:** a 3.12 virtualenv at `../reading-quest/.venv` with
      `pip install kokoro-onnx soundfile imageio-ffmpeg "misaki[en]"`. Add `faster-whisper` for the

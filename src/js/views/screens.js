@@ -58,6 +58,7 @@ function render(){
   ({home:renderHome, choose:renderChoose, hero:renderHero, story:renderStory, intro:renderIntro, card:renderCard, end:renderEnd, parent:renderParent, forge:renderForge, chapter:() => renderChapter(chapterView, null, chapterBook)})[view]();
   artify(app); persistSession(); trackHistory();
   if(view==="card") guideScroll();
+  if(updateWaiting) setTimeout(maybeApplyUpdate, 0);   // a new version arrived during the battle: load it now she is home
 }
 
 /* The quest map. Quest 1 climbs up to the volcano; the Deepfire Jewel quest goes DOWN into the mountain, getting
